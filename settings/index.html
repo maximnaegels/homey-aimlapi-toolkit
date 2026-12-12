@@ -182,12 +182,30 @@
         <dt>Embeddings</dt><dd id="fact-embedding">—</dd>
         <dt>Modellenlijst</dt><dd id="fact-catalog">—</dd>
         <dt>Vandaag</dt><dd id="fact-spend">—</dd>
+        <dt>Daglimiet</dt><dd id="fact-budget">—</dd>
+        <dt>Statustegel</dt><dd id="fact-devices">—</dd>
       </dl>
       <div class="actions">
         <button class="ghost" id="refresh-status">Status verversen</button>
         <span id="status-state" class="muted"></span>
       </div>
       <p class="legend">De modellenlijst ververst zichzelf een keer per dag. Je hoeft hier niets aan te doen.</p>
+    </div>
+
+    <div class="card">
+      <h2>Budget</h2>
+
+      <label for="spend_limit">Daglimiet in dollar</label>
+      <input id="spend_limit" type="number" min="0" step="0.01" placeholder="0" />
+      <div class="hint">0 = geen limiet. Bij 80% staat de statustegel op "bijna aan de limiet", bij 100% op "over". De Flow-conditie "Saldo onder ..." blijft daar los van werken.</div>
+
+      <div class="actions">
+        <button class="primary" id="save-limit">Limiet opslaan</button>
+        <button class="ghost" id="reset-today">Teller vandaag wissen</button>
+        <span id="limit-state" class="muted"></span>
+      </div>
+
+      <p class="legend">Zet de tegel "AIMLAPI-status" op een dashboard om verbruik, oproepen en de laatste status in het oog te houden. De grafieken in Insights lopen vanzelf mee.</p>
     </div>
 
     <div class="card">
@@ -452,6 +470,26 @@
           ? '$' + Number(spend.usd).toFixed(4) + ' · ' + spend.calls + ' oproepen'
           : '—';
 
+        const budget = status.budget;
+        const BUDGET_LABEL = {
+          off: 'geen limiet ingesteld',
+          ok: 'binnen budget',
+          near: 'bijna aan de limiet',
+          over: 'over de limiet',
+        };
+        $('fact-budget').textContent = budget
+          ? (budget.limit > 0 ? '$' + Number(budget.limit).toFixed(2) + ' · ' : '')
+            + (BUDGET_LABEL[budget.state] || budget.state)
+          : '—';
+
+        $('fact-devices').textContent = status.devices
+          ? status.devices + ' gekoppeld'
+          : 'nog geen tegel toegevoegd';
+
+        if (budget && document.activeElement !== $('spend_limit')) {
+          $('spend_limit').value = budget.limit > 0 ? String(budget.limit) : '';
+        }
+
         updateNow(status);
 
         $('api_key').placeholder = status.configured
@@ -504,6 +542,9 @@
       function loadSettings() {
         Homey.get('base_url', function (err, value) {
           if (!err && typeof value === 'string') $('base_url').value = value;
+        });
+        Homey.get('spend_limit', function (err, value) {
+          if (!err && value !== null && value !== undefined) $('spend_limit').value = String(value);
         });
         MODEL_KINDS.forEach(function (entry) {
           Homey.get(entry.field, function (err, value) {
@@ -689,6 +730,45 @@
       $('keys-link').addEventListener('click', function (event) {
         event.preventDefault();
         Homey.openURL('https://aimlapi.com/app/keys');
+      });
+
+      $('save-limit').addEventListener('click', function () {
+        const btn = $('save-limit');
+        const raw = $('spend_limit').value.trim();
+        const limit = Number(raw || 0);
+
+        if (!Number.isFinite(limit) || limit < 0) {
+          Homey.alert('Vul een bedrag in dollar in, of 0 voor geen limiet.');
+          return;
+        }
+
+        btn.disabled = true;
+        api('POST', '/limit', { usd: limit }, function (err, result) {
+          btn.disabled = false;
+          if (err) {
+            Homey.alert(err);
+            return;
+          }
+          const state = result.state === 'off'
+            ? 'geen limiet'
+            : 'limiet $' + Number(result.limit).toFixed(2) + ' staat';
+          $('limit-state').textContent = 'Opgeslagen: ' + state + '.';
+          loadStatus(false);
+        });
+      });
+
+      $('reset-today').addEventListener('click', function () {
+        const btn = $('reset-today');
+        btn.disabled = true;
+        api('POST', '/reset', {}, function (err) {
+          btn.disabled = false;
+          if (err) {
+            Homey.alert(err);
+            return;
+          }
+          $('limit-state').textContent = 'Teller van vandaag gewist.';
+          loadStatus(false);
+        });
       });
 
       $('save').addEventListener('click', function () {

@@ -59,6 +59,9 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     });
 
     this.homey.settings.on('set', (key) => {
+      // The tile shows the key state, the budget and the last answer.
+      if (['api_key', 'base_url', 'spend_limit', 'last_answer'].includes(key)) this._publishStatus();
+
       if (key !== 'api_key' && key !== 'base_url') return;
 
       this._client.invalidateModels();
@@ -276,6 +279,10 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     } catch (err) {
       this.error(`Could not update token ${name}: ${err.message}`);
     }
+
+    // The status tile mirrors the money and the last answer, so refreshed here
+    // instead of in every card that happens to touch a token.
+    if (name === 'answer' || name === 'spend' || name === 'calls') this._publishStatus();
   }
 
   get client() {
@@ -319,6 +326,40 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
   }
 
   // ------------------------------------------------------------------ money
+
+  /**
+   * Read-only snapshot for the status device: one object instead of five
+   * settings reads, so a tile refresh is a single consistent picture.
+   */
+  statusSnapshot() {
+    const spend = this._spend();
+
+    return {
+      ready: this._client.isConfigured,
+      usd: spend.usd,
+      calls: spend.calls,
+      limit: Number(this.homey.settings.get('spend_limit')) || 0,
+      lastAnswer: String(this.homey.settings.get('last_answer') || '') || '',
+    };
+  }
+
+  /** Push the snapshot to every paired status device, if there is one. */
+  _publishStatus() {
+    try {
+      this.homey.drivers.getDriver('aimlapi-status').pushStatus();
+    } catch {
+      // No status tile paired: the Flow tokens still carry the same values.
+    }
+  }
+
+  /** The reset button on the status tile. */
+  async resetSpendToday() {
+    const today = new Date().toISOString().slice(0, 10);
+    this._remember('spend_today', { date: today, usd: 0, calls: 0, byKind: {}, warnedFor: null });
+
+    await this._setToken('spend', 0);
+    await this._setToken('calls', 0);
+  }
 
   /**
    * AIMLAPI reports the price of every call. Keeping a small per-day total

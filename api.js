@@ -7,6 +7,7 @@ const {
   looksLikeVision,
   orderModels,
   kindFamily,
+  budgetState,
   FAMILIES,
 } = require('./lib/aimlapi');
 
@@ -53,6 +54,18 @@ module.exports = {
         stale: client.catalogStale,
       },
       spend: typeof homey.app._spend === 'function' ? homey.app._spend() : null,
+      budget: (() => {
+        const limit = Number(homey.settings.get('spend_limit')) || 0;
+        const spent = (typeof homey.app._spend === 'function' ? homey.app._spend() : {}).usd;
+        return { limit, state: budgetState(spent, limit) };
+      })(),
+      devices: (() => {
+        try {
+          return homey.drivers.getDriver('aimlapi-status').getDevices().length;
+        } catch {
+          return 0;
+        }
+      })(),
       // What the app would use right now, without any network call.
       // Read the raw settings on purpose: config.defaultChatModel already falls
       // back to a builtin default, so it can never tell "pinned" from "auto".
@@ -288,6 +301,32 @@ module.exports = {
       usd: result.usd,
       elapsedMs: result.elapsedMs,
     };
+  },
+
+  /**
+   * The daily limit, from the settings page. 0 turns the brake off.
+   */
+  async limit({ homey, body }) {
+    const raw = body && body.usd !== undefined ? body.usd : 0;
+    const usd = Number(raw);
+
+    if (!Number.isFinite(usd) || usd < 0) {
+      throw new Error('Vul een bedrag in dollar in, of 0 voor geen limiet.');
+    }
+
+    await homey.settings.set('spend_limit', usd);
+
+    const spend = typeof homey.app._spend === 'function' ? homey.app._spend() : { usd: 0 };
+    return { limit: usd, state: budgetState(spend.usd, usd) };
+  },
+
+  /** Clear today's counter and its warning, without touching the limit. */
+  async reset({ homey }) {
+    if (typeof homey.app.resetSpendToday === 'function') {
+      await homey.app.resetSpendToday();
+    }
+
+    return { usd: 0, calls: 0 };
   },
 
 };

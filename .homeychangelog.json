@@ -6,5 +6,9 @@
   "1.1.0": {
     "en": "First public release: pick models from a searchable list or leave it on Automatic, and use AI in your Flows with a question, an image, a summary or a translation. Every action card returns its result as a tag, a failing call can trigger its own Flow, and a condition can branch on the last answer without a second API call.",
     "nl": "Eerste publieke versie: kies een model uit een doorzoekbare lijst of laat het op Automatisch staan, en gebruik AI in je Flows met een vraag, een afbeelding, een samenvatting of een vertaling. Elke actiekaart geeft het resultaat terug als tag, een mislukte oproep kan een eigen Flow starten, en een conditie kan op het laatste antwoord vertakken zonder tweede API-call."
+  },
+  "2.1.0": {
+    "en": "A status tile you can put on a dashboard: is the key set, what did today cost, how many calls ran and where you stand against the daily budget. Spending and calls are logged to Insights, a budget zone change can trigger a Flow, and the tile has a reset button. New: a daily limit in the settings that warns at 80%.",
+    "nl": "Een statustegel voor je dashboard: is de sleutel gezet, wat kostte vandaag, hoeveel oproepen liepen er en waar sta je tegenover het dagbudget. Verbruik en oproepen worden in Insights gelogd, een zonewissel kan een Flow starten en de tegel heeft een wisknop. Nieuw: een daglimiet in de instellingen die waarschuwt bij 80%."
   }
 }

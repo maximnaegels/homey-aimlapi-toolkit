@@ -1,0 +1,55 @@
+{
+  "triggers": [
+    {
+      "id": "aimlapi_budget_changed",
+      "title": {
+        "en": "Budget state changed",
+        "nl": "Budgetstatus gewijzigd"
+      },
+      "hint": {
+        "en": "Fires when today's spending enters or leaves a budget zone. Set the daily limit in the app settings.",
+        "nl": "Vuur wanneer het verbruik van vandaag in of uit een budgetzone gaat. Stel de daglimiet in bij de app-instellingen."
+      },
+      "args": [
+        {
+          "name": "state",
+          "type": "dropdown",
+          "title": {
+            "en": "State",
+            "nl": "Status"
+          },
+          "values": [
+            {
+              "id": "off",
+              "title": {
+                "en": "No limit set",
+                "nl": "Geen limiet ingesteld"
+              }
+            },
+            {
+              "id": "ok",
+              "title": {
+                "en": "Within budget",
+                "nl": "Binnen budget"
+              }
+            },
+            {
+              "id": "near",
+              "title": {
+                "en": "Almost at the limit",
+                "nl": "Bijna aan de limiet"
+              }
+            },
+            {
+              "id": "over",
+              "title": {
+                "en": "Over the limit",
+                "nl": "Over de limiet"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
