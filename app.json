@@ -1,0 +1,224 @@
+{
+  "id": "com.aimlapi.toolkit",
+  "version": "1.0.0",
+  "sdk": 3,
+  "compatibility": ">=12.0.0",
+  "runtime": "nodejs",
+  "platforms": ["local"],
+  "name": {
+    "en": "AIMLAPI Toolkit",
+    "nl": "AIMLAPI Toolkit"
+  },
+  "description": {
+    "en": "Ask any AI model or generate images from your Flows, with your own AIMLAPI key.",
+    "nl": "Vraag elk AI-model of genereer afbeeldingen vanuit je Flows, met je eigen AIMLAPI-sleutel."
+  },
+  "category": ["tools"],
+  "brandColor": "#241C4A",
+  "tags": {
+    "en": ["ai", "openai", "claude", "gemini", "image generation", "llm"],
+    "nl": ["ai", "openai", "claude", "gemini", "afbeeldingen genereren", "llm"]
+  },
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Maxim Naegels",
+    "email": "maxim@asm-schilderwerken.be"
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "ai_answered",
+        "title": {
+          "en": "AI answered a question",
+          "nl": "AI gaf antwoord op een vraag"
+        },
+        "hint": {
+          "en": "Fires after the 'Ask AI' or 'Let AI look at an image' card has an answer.",
+          "nl": "Vuur nadat de kaart 'Stel AI een vraag' of 'Laat AI naar een afbeelding kijken' een antwoord heeft."
+        },
+        "tokens": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "title": { "en": "Question", "nl": "Vraag" },
+            "example": "Is het morgen ok om buiten te schilderen?"
+          },
+          {
+            "name": "answer",
+            "type": "string",
+            "title": { "en": "Answer", "nl": "Antwoord" },
+            "example": "Nee, 80% kans op regen."
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": { "en": "Model", "nl": "Model" },
+            "example": "openai/gpt-4o-mini"
+          },
+          {
+            "name": "total_tokens",
+            "type": "number",
+            "title": { "en": "Tokens used", "nl": "Gebruikte tokens" },
+            "example": 412
+          }
+        ]
+      },
+      {
+        "id": "image_ready",
+        "title": {
+          "en": "AI generated an image",
+          "nl": "AI genereerde een afbeelding"
+        },
+        "hint": {
+          "en": "Fires after the 'Generate an image' card.",
+          "nl": "Vuur na de kaart 'Genereer een afbeelding'."
+        },
+        "tokens": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "title": { "en": "Prompt", "nl": "Prompt" },
+            "example": "Vers geschilderde woonkamer, warm licht"
+          },
+          {
+            "name": "image",
+            "type": "image",
+            "title": { "en": "Image", "nl": "Afbeelding" }
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "title": { "en": "Image URL", "nl": "Afbeeldings-URL" }
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": { "en": "Model", "nl": "Model" },
+            "example": "google/gemini-nano-banana-3"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "api_ready",
+        "title": {
+          "en": "AIMLAPI is !{{ready|not ready}}",
+          "nl": "AIMLAPI is !{{klaar|niet klaar}}"
+        },
+        "hint": {
+          "en": "True when a key is set and AIMLAPI accepts it.",
+          "nl": "Waar wanneer er een sleutel is ingesteld en AIMLAPI die aanvaardt."
+        }
+      }
+    ],
+    "actions": [
+      {
+        "id": "ask_ai",
+        "title": {
+          "en": "Ask AI a question",
+          "nl": "Stel AI een vraag"
+        },
+        "titleFormatted": {
+          "en": "Ask AI [[prompt]] with [[model]]",
+          "nl": "Vraag AI [[prompt]] met [[model]]"
+        },
+        "hint": {
+          "en": "Choose 'Automatic' as the model and the app always uses a working one. The answer is also stored as the global tokens 'Last AI answer' and 'Last AI model', and triggers 'AI answered a question'.",
+          "nl": "Kies 'Automatisch' als model en de app gebruikt altijd een werkend model. Het antwoord komt ook in de globale tags 'Laatste AI-antwoord' en 'Laatste AI-model', en in de trigger 'AI gaf antwoord op een vraag'."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": { "en": "Question", "nl": "Vraag" },
+            "placeholder": { "en": "Which paint works on a damp wall?", "nl": "Welke verf op een vochtige muur?" }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": { "en": "Model", "nl": "Model" },
+            "placeholder": { "en": "Automatic", "nl": "Automatisch" }
+          }
+        ]
+      },
+      {
+        "id": "generate_image",
+        "title": {
+          "en": "Generate an image",
+          "nl": "Genereer een afbeelding"
+        },
+        "titleFormatted": {
+          "en": "Generate an image of [[prompt]] with [[model]] ([[aspect_ratio]])",
+          "nl": "Genereer een afbeelding van [[prompt]] met [[model]] ([[aspect_ratio]])"
+        },
+        "hint": {
+          "en": "The image is stored as the global tokens 'Last generated image' and 'Last generated image URL', and triggers 'AI generated an image'. AIMLAPI charges per image.",
+          "nl": "De afbeelding komt in de globale tags 'Laatst gegenereerde afbeelding' en 'URL van laatst gegenereerde afbeelding', en in de trigger 'AI genereerde een afbeelding'. AIMLAPI rekent per afbeelding af."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": { "en": "Prompt", "nl": "Prompt" },
+            "placeholder": { "en": "A freshly painted living room, warm light", "nl": "Een vers geschilderde woonkamer, warm licht" }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": { "en": "Model", "nl": "Model" },
+            "placeholder": { "en": "Automatic", "nl": "Automatisch" }
+          },
+          {
+            "type": "dropdown",
+            "name": "aspect_ratio",
+            "title": { "en": "Aspect ratio", "nl": "Beeldverhouding" },
+            "values": [
+              { "id": "1:1", "title": { "en": "Square 1:1", "nl": "Vierkant 1:1" } },
+              { "id": "16:9", "title": { "en": "Landscape 16:9", "nl": "Liggend 16:9" } },
+              { "id": "9:16", "title": { "en": "Portrait 9:16", "nl": "Staand 9:16" } },
+              { "id": "4:3", "title": { "en": "Landscape 4:3", "nl": "Liggend 4:3" } },
+              { "id": "3:4", "title": { "en": "Portrait 3:4", "nl": "Staand 3:4" } }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "describe_image",
+        "title": {
+          "en": "Let AI look at an image",
+          "nl": "Laat AI naar een afbeelding kijken"
+        },
+        "titleFormatted": {
+          "en": "Let AI look at [[droptoken]] and answer: [[prompt]]",
+          "nl": "Laat AI naar [[droptoken]] kijken en antwoord: [[prompt]]"
+        },
+        "hint": {
+          "en": "Works automatically: the app picks a vision model and switches if that model is retired. The answer is stored as the global tokens 'Last AI answer' and 'Last AI model'.",
+          "nl": "Werkt automatisch: de app kiest een vision-model en schakelt over als dat model verdwijnt. Het antwoord komt in de globale tags 'Laatste AI-antwoord' en 'Laatste AI-model'."
+        },
+        "droptoken": ["image"],
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": { "en": "Question", "nl": "Vraag" },
+            "placeholder": { "en": "Describe what changed on this wall", "nl": "Beschrijf wat er op deze muur veranderd is" }
+          }
+        ]
+      }
+    ]
+  },
+  "api": {
+    "status": { "method": "GET", "path": "/status" },
+    "test": { "method": "POST", "path": "/test" },
+    "models": { "method": "GET", "path": "/models" },
+    "chat": { "method": "POST", "path": "/chat" },
+    "image": { "method": "POST", "path": "/image" },
+    "reload": { "method": "POST", "path": "/reload" }
+  }
+}

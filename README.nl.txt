@@ -1,0 +1,3 @@
+Eén AI-sleutel, elk model. AIMLAPI Toolkit brengt chatten, afbeeldingen maken en afbeeldingen begrijpen rechtstreeks in je Flows, met je eigen AI/ML API-account. Stel een vraag en laat het antwoord een Flow sturen, genereer een prent en toon ze op een dashboard, of laat AI een camerasnapshot beschrijven voordat er iets gebeurt.
+
+Er is niets om te onderhouden. De app houdt haar lijst met beschikbare modellen zelf up-to-date en schakelt stil over op een werkend model wanneer een aanbieder er een intrekt. Een Flow die vandaag loopt, loopt volgend jaar nog. Geen updates, geen modellen opnieuw kiezen, geen kapotte kaarten na een stille maand.
