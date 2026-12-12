@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AIMLAPI Toolkit</title>
+  <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
+  <style>
+    :root {
+      --night: #090f1d;
+      --bg: #0b1120;
+      --card: #121a2b;
+      --line: #22304a;
+      --text: #eef3fb;
+      --muted: #94a4bd;
+      --accent: #00aaf0;
+      --accent-2: #ff4ce9;
+      --ok: #35c48c;
+      --warn: #f2b23e;
+      --err: #ef5f6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 0 28px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .banner {
+      position: relative;
+      padding: 26px 20px 30px;
+      background:
+        radial-gradient(120% 90% at 10% 0%, rgba(0,170,240,.55) 0%, rgba(28,56,255,.28) 42%, rgba(9,15,29,0) 78%),
+        radial-gradient(110% 90% at 92% 100%, rgba(255,76,233,.45) 0%, rgba(176,0,154,.18) 48%, rgba(9,15,29,0) 82%),
+        var(--night);
+      border-bottom: 1px solid rgba(132,219,255,.18);
+    }
+    .brand-lockup { display: block; width: 168px; height: auto; opacity: .97; }
+    .banner h1 { font-size: 19px; margin: 14px 0 2px; letter-spacing: -.01em; }
+    .banner p { margin: 0; color: #cfe2f5; font-size: 13px; }
+    .wrap { padding: 16px 18px 0; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    h2 { font-size: 14px; margin: 0 0 12px; letter-spacing: .01em; color: #dbe7f7; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    label:first-of-type { margin-top: 0; }
+    .hint { color: var(--muted); font-weight: 400; font-size: 12.5px; margin-top: 5px; }
+    input[type=text], input[type=password], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0c1322;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button.primary { background: linear-gradient(120deg, var(--accent), #1c38ff); color: #fff; }
+    button.ghost { background: #1b2438; color: var(--text); border: 1px solid var(--line); }
+    button:disabled { opacity: .55; cursor: default; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pill.ok { background: rgba(53,196,140,.16); color: var(--ok); }
+    .pill.err { background: rgba(239,95,107,.16); color: var(--err); }
+    .pill.warn { background: rgba(242,178,62,.16); color: var(--warn); }
+    pre {
+      margin: 10px 0 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0c1322;
+      border: 1px solid var(--line);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12.5px;
+      max-height: 260px;
+      overflow: auto;
+    }
+    .muted { color: var(--muted); }
+    a { color: #7cd4ff; }
+    img.result { max-width: 100%; border-radius: 10px; margin-top: 10px; display: none; }
+    dl.facts { margin: 0; display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 6px 14px; }
+    dl.facts dt { color: var(--muted); font-size: 12.5px; }
+    dl.facts dd { margin: 0; font-size: 13px; word-break: break-word; }
+    details > summary { cursor: pointer; font-weight: 600; color: #dbe7f7; }
+    .legend { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="banner">
+    <svg class="brand-lockup" viewBox="0 0 147 30" role="img" aria-label="AI/ML API">
+      <g fill="#FFFFFF">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M33.6575 13.218C34.296 14.3207 34.296 15.6793 33.6575 16.782L27.0356 28.218C26.3971 29.3207 25.2171 30 23.94 30H10.6963C9.41929 30 8.23925 29.3207 7.60073 28.218L0.97889 16.782C0.340367 15.6793 0.340371 14.3207 0.978895 13.218L7.60073 1.78204C8.23925 0.679309 9.41929 -5.56587e-08 10.6963 0L23.94 5.77212e-07C25.2171 6.3287e-07 26.3971 0.67931 27.0356 1.78204L33.6575 13.218Z M9.99264 19.9863C9.74359 19.9863 9.49298 19.9072 9.28129 19.7458C8.77073 19.3531 8.67423 18.6221 9.06804 18.113L13.7269 12.0756C13.9168 11.8289 14.1985 11.669 14.5067 11.6302C14.8211 11.5898 15.1293 11.6768 15.3737 11.8708L19.7633 15.3085L23.6033 10.3684C23.9987 9.85777 24.7303 9.7631 25.2408 10.1604C25.7514 10.5546 25.8448 11.2856 25.4494 11.7932L20.8887 17.6598C20.6988 17.9051 20.4186 18.0649 20.1104 18.1022C19.7991 18.1441 19.4909 18.0541 19.2449 17.8632L14.8585 14.427L10.9188 19.5316C10.6884 19.8296 10.3429 19.9863 9.99264 19.9863Z"/>
+        <path d="M44.19 22.3006H40.5L46.1226 6.01346H50.5602L56.1748 22.3006H52.4847L48.405 9.73532H48.2777L44.19 22.3006ZM43.9594 15.8987H52.6756V18.5867H43.9594V15.8987Z"/>
+        <path d="M61.5786 6.01346V22.3006H58.1351V6.01346H61.5786Z"/>
+        <path d="M71.4419 5.25L66.1932 24.75H63.2745L68.5233 5.25H71.4419Z"/>
+        <path d="M73.1378 6.01346H77.3846L81.8699 16.9564H82.0608L86.5461 6.01346H90.7928V22.3006H87.4527V11.6996H87.3175L83.1026 22.221H80.8281L76.6132 11.6599H76.478V22.3006H73.1378V6.01346Z"/>
+        <path d="M93.6299 22.3006V6.01346H97.0735V19.4615H104.056V22.3006H93.6299Z"/>
+        <path d="M114.327 22.3006H110.637L116.259 6.01346H120.697L126.312 22.3006H122.621L118.542 9.73532H118.414L114.327 22.3006ZM114.096 15.8987H122.812V18.5867H114.096V15.8987Z"/>
+        <path d="M128.272 22.3006V6.01346H134.698C135.933 6.01346 136.985 6.24939 137.855 6.72125C138.724 7.18781 139.387 7.83728 139.843 8.66966C140.304 9.49674 140.535 10.4511 140.535 11.5326C140.535 12.6142 140.302 13.5685 139.835 14.3956C139.369 15.2227 138.693 15.8668 137.807 16.3281C136.927 16.7894 135.861 17.02 134.61 17.02H130.515V14.2604H134.053C134.716 14.2604 135.262 14.1464 135.692 13.9184C136.126 13.6852 136.45 13.3644 136.662 12.9562C136.879 12.5426 136.988 12.0681 136.988 11.5326C136.988 10.9918 136.879 10.52 136.662 10.117C136.45 9.70881 136.126 9.39335 135.692 9.17068C135.257 8.9427 134.706 8.82871 134.038 8.82871H131.715V22.3006H128.272Z"/>
+        <path d="M146.215 6.01346V22.3006H142.772V6.01346H146.215Z"/>
+      </g>
+    </svg>
+    <h1>AIMLAPI Toolkit</h1>
+    <p>Eén sleutel voor alle AI-modellen in je Flows. Beheer jezelf: de app ververst zijn model­lijst automatisch.</p>
+  </header>
+
+  <div class="wrap">
+    <div class="card">
+      <h2>Status</h2>
+      <dl class="facts">
+        <dt>Sleutel</dt><dd id="fact-key">—</dd>
+        <dt>Chatmodel</dt><dd id="fact-chat">—</dd>
+        <dt>Beeldmodel</dt><dd id="fact-image">—</dd>
+        <dt>Vision-model</dt><dd id="fact-vision">—</dd>
+        <dt>Modellenlijst</dt><dd id="fact-catalog">—</dd>
+      </dl>
+      <div class="actions">
+        <button class="ghost" id="refresh-status">Status verversen</button>
+        <span id="status-state" class="muted"></span>
+      </div>
+      <p class="legend">De modellenlijst ververst zichzelf een keer per dag. Je hoeft hier niets aan te doen.</p>
+    </div>
+
+    <div class="card">
+      <h2>Sleutel</h2>
+
+      <label for="api_key">AIMLAPI-sleutel</label>
+      <input id="api_key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-..." />
+      <div class="hint">Aanmaken op <a href="#" id="keys-link">aimlapi.com/app/keys</a>. Na opslaan zie je alleen de eerste en laatste tekens. Leeg laten = huidige sleutel houden.</div>
+
+      <label for="base_url">API-basis-URL</label>
+      <input id="base_url" type="text" spellcheck="false" placeholder="https://api.aimlapi.com/v1" />
+      <div class="hint">Alleen wijzigen als je via een proxy of eigen gateway gaat.</div>
+
+      <div class="actions">
+        <button class="primary" id="save">Opslaan</button>
+        <button class="ghost" id="test">Sleutel testen</button>
+        <span id="key-state" class="muted"></span>
+      </div>
+      <pre id="test-out" style="display:none"></pre>
+    </div>
+
+    <div class="card">
+      <h2>Modellen (optioneel)</h2>
+      <p class="hint" style="margin-top:0">Laat leeg om automatisch het beste beschikbare model te gebruiken. Vul je hier iets in, dan wint dat — ook als het later verdwijnt: de app schakelt dan zelf over op een werkend model.</p>
+
+      <label for="default_model">Chatmodel</label>
+      <input id="default_model" type="text" list="chat-models" spellcheck="false" placeholder="Automatisch" />
+      <datalist id="chat-models"></datalist>
+
+      <label for="default_image_model">Afbeeldingsmodel</label>
+      <input id="default_image_model" type="text" list="image-models" spellcheck="false" placeholder="Automatisch" />
+      <datalist id="image-models"></datalist>
+
+      <label for="vision_model">Vision-model</label>
+      <input id="vision_model" type="text" list="chat-models" spellcheck="false" placeholder="Automatisch" />
+      <div class="hint">Voor "Laat AI naar een afbeelding kijken". Moet beeldinvoer aankunnen.</div>
+
+      <div class="actions">
+        <button class="primary" id="save-models">Modellen opslaan</button>
+        <button class="ghost" id="load-models">Lijst nu verversen</button>
+        <span id="models-state" class="muted"></span>
+      </div>
+    </div>
+
+    <details class="card">
+      <summary>Testen (kost credit)</summary>
+      <p class="hint" style="margin-top:10px">Een chatvraag en een afbeelding kosten geld op je AIMLAPI-account. Houd de prompt kort.</p>
+      <label for="chat-prompt">Chattest</label>
+      <textarea id="chat-prompt">Antwoord in één korte zin: welke kleur heeft een typisch Belgisch dak?</textarea>
+      <div class="actions">
+        <button class="ghost" id="run-chat">Vraag versturen</button>
+      </div>
+      <pre id="chat-out" style="display:none"></pre>
+
+      <label for="image-prompt" style="margin-top:18px">Afbeeldingstest</label>
+      <textarea id="image-prompt">Een minimalistisch schilderij van een woonkamer in warm zonlicht</textarea>
+      <div class="actions">
+        <button class="ghost" id="run-image">Afbeelding genereren</button>
+      </div>
+      <pre id="image-out" style="display:none"></pre>
+      <img class="result" id="image-result" alt="" />
+    </details>
+
+    <div class="card">
+      <h2>Laatste resultaat</h2>
+      <div id="last" class="muted">Nog niets uitgevoerd.</div>
+    </div>
+  </div>
+
+  <script type="text/javascript">
+    function onHomeyReady(Homey) {
+      const $ = (id) => document.getElementById(id);
+
+      const MODEL_FIELDS = ['default_model', 'default_image_model', 'vision_model'];
+      const KEY_FIELD = 'api_key';
+
+      function setState(el, kind, text) {
+        el.className = kind === 'ok' ? 'pill ok' : kind === 'err' ? 'pill err' : 'pill warn';
+        el.textContent = text;
+      }
+
+      function showPre(el, value) {
+        el.style.display = 'block';
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      }
+
+      function api(method, path, body, cb) {
+        if (typeof body === 'function') { cb = body; body = null; }
+        Homey.api(method, path, body, function (err, result) {
+          if (err) {
+            cb(err && (err.message || err.error || JSON.stringify(err)), null);
+            return;
+          }
+          cb(null, result);
+        });
+      }
+
+      function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function ago(iso) {
+        if (!iso) return 'nog nooit';
+        const ms = Date.now() - new Date(iso).getTime();
+        if (!isFinite(ms) || ms < 0) return 'net';
+        const min = Math.round(ms / 60000);
+        if (min < 2) return 'net';
+        if (min < 90) return min + ' min geleden';
+        const hours = Math.round(min / 60);
+        if (hours < 36) return hours + ' uur geleden';
+        return Math.round(hours / 24) + ' dagen geleden';
+      }
+
+      function renderStatus(status) {
+        $('fact-key').innerHTML = status.configured
+          ? '<span class="pill ok">Sleutel ' + escapeHtml(status.keyPreview) + '</span>'
+          : '<span class="pill warn">Nog geen sleutel</span>';
+
+        const sources = status.sources || {};
+        const withSource = (model, source) => source === 'requested'
+          ? model + ' (zelf gekozen)'
+          : model + ' (automatisch)';
+
+        $('fact-chat').textContent = withSource(status.effective.chat, sources.chat);
+        $('fact-image').textContent = withSource(status.effective.image, sources.image);
+        $('fact-vision').textContent = withSource(status.effective.vision, sources.vision);
+
+        const cat = status.catalog || {};
+        $('fact-catalog').textContent = cat.count
+          ? cat.chatCount + ' chat · ' + cat.imageCount + ' beeld · bijgewerkt ' + ago(cat.updatedAt)
+          : 'nog niet geladen';
+
+        $('api_key').placeholder = status.configured
+          ? 'Laat leeg om de huidige sleutel te houden'
+          : 'sk-...';
+      }
+
+      function loadStatus(showState) {
+        api('GET', '/status', function (err, status) {
+          if (err) {
+            if (showState) $('status-state').textContent = 'Status onbekend: ' + err;
+            return;
+          }
+          renderStatus(status);
+          if (showState) {
+            $('status-state').textContent = 'Bijgewerkt ' + new Date().toLocaleTimeString();
+          }
+          if (status.lastCheck) {
+            setState($('key-state'), status.lastCheck.ok ? 'ok' : 'err',
+              status.lastCheck.ok ? 'Sleutel ok' : 'Sleutel faalt');
+          }
+        });
+      }
+
+      function loadSettings() {
+        ['base_url'].concat(MODEL_FIELDS).forEach(function (name) {
+          Homey.get(name, function (err, value) {
+            if (!err && typeof value === 'string') $(name).value = value;
+          });
+        });
+      }
+
+      function renderLastResult() {
+        const last = $('last');
+        Homey.get('last_answer', function (err, answer) {
+          Homey.get('last_image', function (err2, image) {
+            const bits = [];
+            if (answer && answer.answer) {
+              bits.push('Vraag: ' + answer.prompt + '\nAntwoord: ' + answer.answer + '\nModel: ' + answer.model + '\n' + answer.at);
+            }
+            if (image && image.url) {
+              bits.push('Afbeelding: ' + image.prompt + '\n' + image.url + '\nModel: ' + image.model + '\n' + image.at);
+            }
+            if (bits.length === 0) {
+              last.className = 'muted';
+              last.textContent = 'Nog niets uitgevoerd.';
+            } else {
+              last.className = '';
+              last.innerHTML = '<pre>' + escapeHtml(bits.join('\n\n')) + '</pre>';
+            }
+          });
+        });
+      }
+
+      function saveFields(names, button, done) {
+        button.disabled = true;
+        let pending = names.length;
+        let failed = false;
+
+        names.forEach(function (name) {
+          Homey.set(name, $(name).value.trim(), function (err) {
+            if (err && !failed) {
+              failed = true;
+              button.disabled = false;
+              Homey.alert(err.message || String(err));
+              return;
+            }
+            pending -= 1;
+            if (pending === 0 && !failed) {
+              button.disabled = false;
+              done();
+            }
+          });
+        });
+      }
+
+      $('keys-link').addEventListener('click', function (event) {
+        event.preventDefault();
+        Homey.openURL('https://aimlapi.com/app/keys');
+      });
+
+      $('save').addEventListener('click', function () {
+        const btn = $('save');
+        const typedKey = $(KEY_FIELD).value.trim();
+        const names = ['base_url'].concat(typedKey ? [KEY_FIELD] : []);
+
+        saveFields(names, btn, function () {
+          api('POST', '/reload', function () {
+            loadStatus(true);
+            $('api_key').value = '';
+          });
+        });
+      });
+
+      $('save-models').addEventListener('click', function () {
+        saveFields(MODEL_FIELDS, $('save-models'), function () {
+          api('POST', '/reload', function () {
+            loadStatus(true);
+          });
+        });
+      });
+
+      $('refresh-status').addEventListener('click', function () {
+        $('status-state').textContent = 'Verversen...';
+        loadStatus(true);
+      });
+
+      $('test').addEventListener('click', function () {
+        const btn = $('test');
+        btn.disabled = true;
+        setState($('key-state'), 'warn', 'Testen...');
+        api('POST', '/test', {}, function (err, result) {
+          btn.disabled = false;
+          const out = $('test-out');
+          if (err) {
+            setState($('key-state'), 'err', 'Test mislukt');
+            showPre(out, 'Fout: ' + err);
+            return;
+          }
+          setState($('key-state'), result.ok ? 'ok' : 'err', result.ok ? 'Sleutel ok' : 'Sleutel faalt');
+          showPre(out, result.message + '\n' + result.checkedAt);
+        });
+      });
+
+      $('load-models').addEventListener('click', function () {
+        const btn = $('load-models');
+        btn.disabled = true;
+        $('models-state').textContent = 'Laden...';
+
+        api('GET', '/models?type=openai/chat-completions&refresh=1', function (err, chat) {
+          if (err) {
+            btn.disabled = false;
+            $('models-state').textContent = 'Mislukt: ' + err;
+            return;
+          }
+          fillDatalist('chat-models', chat);
+
+          api('GET', '/models?type=openai/image-generations', function (err2, images) {
+            btn.disabled = false;
+            if (!err2) fillDatalist('image-models', images);
+            $('models-state').textContent = chat.length + ' chatmodellen, ' + (images ? images.length : 0) + ' afbeeldingsmodellen';
+            loadStatus(false);
+          });
+        });
+      });
+
+      function fillDatalist(id, models) {
+        const list = $(id);
+        list.innerHTML = '';
+        (models || []).forEach(function (model) {
+          const option = document.createElement('option');
+          option.value = model.id;
+          option.label = [model.name, model.developer].filter(Boolean).join(' · ');
+          list.appendChild(option);
+        });
+      }
+
+      $('run-chat').addEventListener('click', function () {
+        const btn = $('run-chat');
+        btn.disabled = true;
+        showPre($('chat-out'), 'Bezig...');
+        api('POST', '/chat', { prompt: $('chat-prompt').value, model: $('default_model').value.trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('chat-out'), 'Fout: ' + err);
+          let text = result.text + '\n\nmodel: ' + result.model;
+          if (result.substitutedFrom) text += ' (verving ' + result.substitutedFrom + ')';
+          text += '\nusage: ' + JSON.stringify(result.usage);
+          showPre($('chat-out'), text);
+          renderLastResult();
+          loadStatus(false);
+        });
+      });
+
+      $('run-image').addEventListener('click', function () {
+        const btn = $('run-image');
+        btn.disabled = true;
+        showPre($('image-out'), 'Bezig... dit kan tot een minuut duren.');
+        $('image-result').style.display = 'none';
+        api('POST', '/image', { prompt: $('image-prompt').value, model: $('default_image_model').value.trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('image-out'), 'Fout: ' + err);
+          let text = 'model: ' + result.model;
+          if (result.substitutedFrom) text += ' (verving ' + result.substitutedFrom + ')';
+          text += '\nusd: ' + result.usd + '\nurl: ' + result.url;
+          showPre($('image-out'), text);
+          if (result.url) {
+            $('image-result').src = result.url;
+            $('image-result').style.display = 'block';
+          }
+          renderLastResult();
+          loadStatus(false);
+        });
+      });
+
+      loadSettings();
+      loadStatus(false);
+      renderLastResult();
+
+      Homey.ready();
+    }
+  </script>
+</body>
+</html>

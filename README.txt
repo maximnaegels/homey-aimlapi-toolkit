@@ -1,0 +1,3 @@
+One AI key, every model. AIMLAPI Toolkit brings chat, image generation and image understanding straight into your Flows, using your own AI/ML API account. Ask a question and let the answer steer a Flow, generate a picture and show it on a dashboard, or let AI describe a camera snapshot before deciding what to do next.
+
+There is nothing to maintain. The app keeps its own list of available models up to date in the background and quietly switches to a working model when a provider retires one, so a Flow that runs today still runs next year. No updates, no re-picking models, no broken cards after a quiet month.

@@ -1,0 +1,17 @@
+{
+  "name": "com.aimlapi.toolkit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AIMLAPI Toolkit — one API key, every AI model, straight from Homey Flows.",
+  "main": "app.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "validate": "homey app validate --level publish",
+    "test": "node --test test/client.test.js",
+    "images": "node tools/make-images.js",
+    "check": "npm test && npm run validate"
+  },
+  "devDependencies": {}
+}
