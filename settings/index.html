@@ -491,7 +491,10 @@
         { field: 'default_video_model', kind: 'video' },
         { field: 'default_embedding_model', kind: 'embedding' },
       ];
-      const FIELD_BY_KIND = { chat: 'default_model', image: 'default_image_model', vision: 'vision_model' };
+
+      const FIELD_BY_KIND = {};
+      MODEL_KINDS.forEach(function (entry) { FIELD_BY_KIND[entry.kind] = entry.field; });
+
 
       const chosen = {};   // what the user picked in the page (not saved yet)
       const loaded = {};   // model lists per kind
