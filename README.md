@@ -62,7 +62,11 @@ Image, video and speech generation are billed per call. Every card reports what 
 
 ## Status tile
 
-Pairing the **AIMLAPI status** device puts the app on a dashboard: whether a working key is set, what today already cost, how many calls ran, the last answer, and a budget state (no limit / within budget / almost at the limit / over the limit). Spending and call count are logged to Insights, so the history is chartable without extra Flow. The tile has a reset button for today's counter, and `Budget state changed` fires when the app enters or leaves a zone.
+This is a **virtual device**: no hardware, no extra account. It exists so a Flow has something to hook into and so the numbers can live on a dashboard.
+
+Pairing the **AIMLAPI status** driver puts the app on a dashboard: whether a working key is set, what today already cost, how many calls ran, the last answer, and a budget state (no limit / within budget / almost at the limit / over the limit). Spending and call count are logged to Insights, so the history is chartable without extra Flow. The tile has a reset button for today's counter.
+
+Every capability doubles as a Flow input. The numbers `Spent today` and `Calls today` and the text `Last answer` can be read as tags in any Flow, and `Budget state changed` fires when the app enters or leaves a zone — so an alert Flow can hang off the same numbers the tile shows.
 
 Set the daily limit in the settings page. At 80% the tile turns to `almost at the limit`, at 100% to `over`. It is a warning, not a hard stop: the Flow condition above still decides whether a Flow is allowed to proceed. Leaving the limit empty or at 0 turns the whole thing off.
 
@@ -97,7 +101,7 @@ Set the key in the app settings (App instellingen → AIMLAPI). It is stored in 
 app.js                 app lifecycle, Flow card registration
 api.js                 Homey API endpoints used by the settings page
 lib/aimlapi.js         API client, model catalogue, model ordering/picking, polling, budget thresholds
-drivers/aimlapi-status status tile: driver, device, pair view, capability definitions
+drivers/aimlapi-status virtual status device: driver, device, pair view, capability definitions
 settings/index.html    settings page: key, model pickers, budget, diagnostics
 assets/                icon (svg/png) and App Store images (250x175, 500x350, 1000x700)
 locales/               app-level strings (en, nl)
