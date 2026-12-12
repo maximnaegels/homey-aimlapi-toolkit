@@ -1,6 +1,6 @@
 {
   "id": "com.aimlapi.toolkit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sdk": 3,
   "compatibility": ">=12.0.0",
   "runtime": "nodejs",
