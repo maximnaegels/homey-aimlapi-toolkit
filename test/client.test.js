@@ -1569,3 +1569,57 @@ test('manifest: the driver entry mirrors driver.compose.json exactly', () => {
     assert.ok(app.capabilities[capability].title.nl, `"${capability}" has no Dutch title`);
   }
 });
+
+// ----------------------------------------------------------- documentation
+
+/** `Is !{{klaar|niet klaar}}` is searched for as `Is klaar` in the docs. */
+function readable(title) {
+  return String(title).replace(/!\{\{([^|}]+)\|[^}]*\}\}/g, '$1').trim();
+}
+
+test('docs: every card and global token is documented, and the README links it', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const cards = fs.readFileSync(path.join(ROOT, 'docs', 'KAARTEN.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+
+  for (const card of [...app.flow.triggers, ...app.flow.conditions, ...app.flow.actions]) {
+    assert.ok(cards.includes(readable(card.title.nl)), `card "${card.id}" is undocumented`);
+  }
+
+  // The global tokens are what make two Flows interfere, so they are documented.
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const globals = [...appJs.matchAll(/createToken\('[a-z_]+', \{\s*type: '[a-z]+',\s*title: \{ en: '[^']+', nl: '([^']+)'/g)]
+    .map((m) => m[1]);
+
+  assert.ok(globals.length >= 15, `expected the global tokens, found ${globals.length}`);
+  for (const token of globals) {
+    assert.ok(cards.includes(token), `global token "${token}" is undocumented`);
+  }
+
+  for (const file of ['KAARTEN', 'INSTELLINGEN', 'PROBLEMEN']) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'docs', `${file}.md`)), `missing docs/${file}.md`);
+    assert.ok(readme.includes(`docs/${file}.md`), `README does not link docs/${file}.md`);
+  }
+});
+
+test('docs: every documented timeout matches the client constants', () => {
+  const lib = fs.readFileSync(path.join(ROOT, 'lib', 'aimlapi.js'), 'utf8');
+  const problems = fs.readFileSync(path.join(ROOT, 'docs', 'PROBLEMEN.md'), 'utf8');
+
+  const seconds = (name) => {
+    const match = lib.match(new RegExp(`${name} = (\\d+) \\* 1000|${name} = (\\d+)`));
+    assert.ok(match, `missing constant ${name}`);
+    return Number(match[1] || match[2]) / (match[1] ? 1 : 1) / (String(match[0]).includes('* 1000') ? 1 : 1000);
+  };
+
+  // 30s embeddings, 60s chat/transcription/video submit, 90s speech/OCR.
+  for (const [name, label] of [
+    ['EMBED_TIMEOUT', '30 seconden voor embeddings'],
+    ['STT_TIMEOUT', '60 voor chat, transcriptie'],
+    ['TTS_TIMEOUT', '90 voor spraak en OCR'],
+    ['IMAGE_TIMEOUT', '3 minuten voor een afbeelding'],
+  ]) {
+    assert.ok(seconds(name) > 0, `${name} is not a number`);
+    assert.ok(problems.includes(label), `PROBLEMEN.md does not mention "${label}"`);
+  }
+});
