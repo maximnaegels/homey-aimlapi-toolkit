@@ -56,6 +56,12 @@ Global tokens (`Last AI answer`, `Last AI model`, `Last generated image`, `Last 
 
 Every action card also returns its result as its own tag, so two Flows running at once never read each other's answers.
 
+## Documentation
+
+- [`docs/KAARTEN.md`](docs/KAARTEN.md) — every Flow card: fields, tags, examples, and where they bite
+- [`docs/INSTELLINGEN.md`](docs/INSTELLINGEN.md) — settings, budget, the status tile and the settings API
+- [`docs/PROBLEMEN.md`](docs/PROBLEMEN.md) — what to check when a card fails
+
 ## Cost control
 
 Image, video and speech generation are billed per call. Every card reports what it cost in an `usd` tag, the settings page shows a running total for today, and the `AI spend today is below the limit` condition fires `AI budget limit reached` the moment a limit you pass to it is crossed. Put that condition first in any Flow that can call AI in a loop.
@@ -96,7 +102,6 @@ Requirements: Node.js 18+, the [Homey CLI](https://apps.developer.homey.app/the-
 Set the key in the app settings (App instellingen → AIMLAPI). It is stored in the app's own settings store on your Homey and only sent to `api.aimlapi.com`.
 
 ## Layout
-
 ```
 app.js                 app lifecycle, Flow card registration
 api.js                 Homey API endpoints used by the settings page

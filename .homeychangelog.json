@@ -14,5 +14,9 @@
   "2.1.1": {
     "en": "Clearer wording for the status tile: it is a virtual device, so no hardware or extra account is involved. Its numbers and last answer are readable as Flow tags, and a budget zone change can start a Flow.",
     "nl": "Duidelijker verwoord wat de statustegel is: een virtueel apparaat, dus geen toestel of extra account nodig. De cijfers en het laatste antwoord zijn als Flow-tag te lezen, en een zonewissel kan een Flow starten."
+  },
+  "2.1.2": {
+    "en": "Full documentation: every Flow card with its fields, tags and an example, the settings and budget explained, and a troubleshooting page. No behaviour changes.",
+    "nl": "Volledige documentatie: elke Flow-kaart met velden, tags en een voorbeeld, de instellingen en het budget uitgelegd, en een pagina met oplossingen. Geen gedragswijziging."
   }
 }

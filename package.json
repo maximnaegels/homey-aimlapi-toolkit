@@ -1,6 +1,6 @@
 {
   "name": "com.aimlapi.toolkit",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "AIMLAPI Toolkit — one API key, every AI model, straight from Homey Flows.",
   "main": "app.js",
