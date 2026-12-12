@@ -175,7 +175,13 @@
         <dt>Chatmodel</dt><dd id="fact-chat">—</dd>
         <dt>Beeldmodel</dt><dd id="fact-image">—</dd>
         <dt>Vision-model</dt><dd id="fact-vision">—</dd>
+        <dt>Spraak maken</dt><dd id="fact-tts">—</dd>
+        <dt>Spraak herkennen</dt><dd id="fact-stt">—</dd>
+        <dt>OCR</dt><dd id="fact-ocr">—</dd>
+        <dt>Video</dt><dd id="fact-video">—</dd>
+        <dt>Embeddings</dt><dd id="fact-embedding">—</dd>
         <dt>Modellenlijst</dt><dd id="fact-catalog">—</dd>
+        <dt>Vandaag</dt><dd id="fact-spend">—</dd>
       </dl>
       <div class="actions">
         <button class="ghost" id="refresh-status">Status verversen</button>
@@ -235,6 +241,56 @@
         <div class="legend">Voor "Laat AI naar een afbeelding kijken". Model­len die beeldinvoer aankunnen staan bovenaan.</div>
       </div>
 
+      <div class="picker" data-field="default_tts_model" data-kind="tts">
+        <div class="picker-head">
+          <span class="title">Spraak maken (tekst naar spraak)</span>
+          <span class="now" id="now-tts">—</span>
+        </div>
+        <input type="search" id="search-tts" placeholder="Zoek een stemmodel…" autocomplete="off" spellcheck="false" />
+        <div class="list" id="list-tts" role="listbox" aria-label="Spraakmodellen"></div>
+        <div class="legend">Voor "Laat AI iets uitspreken". Geeft een audiobestand met een publieke URL.</div>
+      </div>
+
+      <div class="picker" data-field="default_stt_model" data-kind="stt">
+        <div class="picker-head">
+          <span class="title">Spraak herkennen (spraak naar tekst)</span>
+          <span class="now" id="now-stt">—</span>
+        </div>
+        <input type="search" id="search-stt" placeholder="Zoek een transcriptiemodel…" autocomplete="off" spellcheck="false" />
+        <div class="list" id="list-stt" role="listbox" aria-label="Transcriptiemodellen"></div>
+        <div class="legend">Voor "Transcribeer audio". Vraagt een publiek bereikbare audio-URL.</div>
+      </div>
+
+      <div class="picker" data-field="default_ocr_model" data-kind="ocr">
+        <div class="picker-head">
+          <span class="title">Tekst uit afbeeldingen lezen</span>
+          <span class="now" id="now-ocr">—</span>
+        </div>
+        <input type="search" id="search-ocr" placeholder="Zoek een OCR-model…" autocomplete="off" spellcheck="false" />
+        <div class="list" id="list-ocr" role="listbox" aria-label="OCR-modellen"></div>
+        <div class="legend">Voor "Lees tekst uit een afbeelding". Facturen, etiketten, verfblikken.</div>
+      </div>
+
+      <div class="picker" data-field="default_video_model" data-kind="video">
+        <div class="picker-head">
+          <span class="title">Video genereren</span>
+          <span class="now" id="now-video">—</span>
+        </div>
+        <input type="search" id="search-video" placeholder="Zoek een videomodel…" autocomplete="off" spellcheck="false" />
+        <div class="list" id="list-video" role="listbox" aria-label="Videomodellen"></div>
+        <div class="legend">Voor "Genereer een video". Duurt minuten en kost vanaf ongeveer 0,20 USD per video.</div>
+      </div>
+
+      <div class="picker" data-field="default_embedding_model" data-kind="embedding">
+        <div class="picker-head">
+          <span class="title">Teksten vergelijken (embeddings)</span>
+          <span class="now" id="now-embedding">—</span>
+        </div>
+        <input type="search" id="search-embedding" placeholder="Zoek een embeddingmodel…" autocomplete="off" spellcheck="false" />
+        <div class="list" id="list-embedding" role="listbox" aria-label="Embeddingmodellen"></div>
+        <div class="legend">Voor "Vergelijk twee teksten". Kost een fractie van een cent.</div>
+      </div>
+
       <div class="picker" data-field="custom_model" data-kind="custom">
         <div class="picker-head">
           <span class="title">Eigen model-id (optioneel)</span>
@@ -242,6 +298,11 @@
             <option value="default_model">Chat</option>
             <option value="default_image_model">Afbeelding</option>
             <option value="vision_model">Vision</option>
+            <option value="default_tts_model">Spraak maken</option>
+            <option value="default_stt_model">Spraak herkennen</option>
+            <option value="default_ocr_model">Tekst uit afbeelding</option>
+            <option value="default_video_model">Video</option>
+            <option value="default_embedding_model">Embeddings</option>
           </select>
         </div>
         <input id="custom_model" type="text" spellcheck="false" placeholder="bijv. openai/gpt-4o-mini" />
@@ -272,6 +333,43 @@
       </div>
       <pre id="image-out" style="display:none"></pre>
       <img class="result" id="image-result" alt="" />
+
+      <label for="tts-text" style="margin-top:18px">Spraaktest</label>
+      <textarea id="tts-text">De living is geschilderd in twee lagen.</textarea>
+      <div class="actions">
+        <button class="ghost" id="run-tts">Laat uitspreken</button>
+      </div>
+      <pre id="tts-out" style="display:none"></pre>
+      <audio id="tts-audio" controls style="display:none;width:100%;margin-top:8px"></audio>
+
+      <label for="stt-url" style="margin-top:18px">Transcriptietest (publieke audio-URL)</label>
+      <input id="stt-url" type="text" spellcheck="false" placeholder="https://example.com/nota.mp3" />
+      <div class="actions">
+        <button class="ghost" id="run-stt">Transcribeer</button>
+      </div>
+      <pre id="stt-out" style="display:none"></pre>
+
+      <label for="ocr-url" style="margin-top:18px">OCR-test (afbeeldings-URL)</label>
+      <input id="ocr-url" type="text" spellcheck="false" placeholder="https://example.com/factuur.jpg" />
+      <div class="actions">
+        <button class="ghost" id="run-ocr">Lees tekst</button>
+      </div>
+      <pre id="ocr-out" style="display:none"></pre>
+
+      <label for="emb-a" style="margin-top:18px">Embeddingstest</label>
+      <input id="emb-a" type="text" spellcheck="false" value="De living moet geschilderd worden" />
+      <input id="emb-b" type="text" spellcheck="false" value="De woonkamer heeft een nieuwe laag nodig" style="margin-top:6px" />
+      <div class="actions">
+        <button class="ghost" id="run-emb">Vergelijk</button>
+      </div>
+      <pre id="emb-out" style="display:none"></pre>
+
+      <label for="video-prompt" style="margin-top:18px">Videotest (traag en duur)</label>
+      <textarea id="video-prompt">Een pas geschilderde muur in ochtendlicht</textarea>
+      <div class="actions">
+        <button class="ghost" id="run-video">Video genereren</button>
+      </div>
+      <pre id="video-out" style="display:none"></pre>
     </details>
 
     <div class="card">
@@ -338,11 +436,21 @@
         $('fact-chat').textContent = withSource(status.effective.chat, sources.chat);
         $('fact-image').textContent = withSource(status.effective.image, sources.image);
         $('fact-vision').textContent = withSource(status.effective.vision, sources.vision);
+        $('fact-tts').textContent = withSource(status.effective.tts, sources.tts);
+        $('fact-stt').textContent = withSource(status.effective.stt, sources.stt);
+        $('fact-ocr').textContent = withSource(status.effective.ocr, sources.ocr);
+        $('fact-video').textContent = withSource(status.effective.video, sources.video);
+        $('fact-embedding').textContent = withSource(status.effective.embedding, sources.embedding);
 
         const cat = status.catalog || {};
         $('fact-catalog').textContent = cat.count
           ? cat.chatCount + ' chat · ' + cat.imageCount + ' beeld · bijgewerkt ' + ago(cat.updatedAt)
           : 'nog niet geladen';
+
+        const spend = status.spend;
+        $('fact-spend').textContent = spend
+          ? '$' + Number(spend.usd).toFixed(4) + ' · ' + spend.calls + ' oproepen'
+          : '—';
 
         updateNow(status);
 
@@ -377,6 +485,11 @@
         { field: 'default_model', kind: 'chat' },
         { field: 'default_image_model', kind: 'image' },
         { field: 'vision_model', kind: 'vision' },
+        { field: 'default_tts_model', kind: 'tts' },
+        { field: 'default_stt_model', kind: 'stt' },
+        { field: 'default_ocr_model', kind: 'ocr' },
+        { field: 'default_video_model', kind: 'video' },
+        { field: 'default_embedding_model', kind: 'embedding' },
       ];
       const FIELD_BY_KIND = { chat: 'default_model', image: 'default_image_model', vision: 'vision_model' };
 
@@ -730,6 +843,72 @@
             $('image-result').style.display = 'block';
           }
           renderLastResult();
+          loadStatus(false);
+        });
+      });
+
+
+      $('run-tts').addEventListener('click', function () {
+        const btn = $('run-tts');
+        btn.disabled = true;
+        showPre($('tts-out'), 'Bezig...');
+        $('tts-audio').style.display = 'none';
+        api('POST', '/tts', { text: $('tts-text').value, model: (chosen.default_tts_model || '').trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('tts-out'), 'Fout: ' + err);
+          showPre($('tts-out'), 'model: ' + result.model + '\nusd: ' + result.usd + '\nurl: ' + result.url);
+          if (result.url) {
+            $('tts-audio').src = result.url;
+            $('tts-audio').style.display = 'block';
+          }
+          loadStatus(false);
+        });
+      });
+
+      $('run-stt').addEventListener('click', function () {
+        const btn = $('run-stt');
+        btn.disabled = true;
+        showPre($('stt-out'), 'Bezig... dit kan een halve minuut duren.');
+        api('POST', '/stt', { url: $('stt-url').value, model: (chosen.default_stt_model || '').trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('stt-out'), 'Fout: ' + err);
+          showPre($('stt-out'), 'model: ' + result.model + (result.language ? '\ntaal: ' + result.language : '') + '\n\n' + result.text);
+          loadStatus(false);
+        });
+      });
+
+      $('run-ocr').addEventListener('click', function () {
+        const btn = $('run-ocr');
+        btn.disabled = true;
+        showPre($('ocr-out'), 'Bezig...');
+        api('POST', '/ocr', { url: $('ocr-url').value, model: (chosen.default_ocr_model || '').trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('ocr-out'), 'Fout: ' + err);
+          showPre($('ocr-out'), 'model: ' + result.model + '\npagina\'s: ' + result.pages + '\nusd: ' + result.usd + '\n\n' + result.text);
+          loadStatus(false);
+        });
+      });
+
+      $('run-emb').addEventListener('click', function () {
+        const btn = $('run-emb');
+        btn.disabled = true;
+        showPre($('emb-out'), 'Bezig...');
+        api('POST', '/embed', { a: $('emb-a').value, b: $('emb-b').value, model: (chosen.default_embedding_model || '').trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('emb-out'), 'Fout: ' + err);
+          showPre($('emb-out'), 'model: ' + result.model + '\n dimensies: ' + result.dimensions + '\ngelijkenis: ' + result.similarity + '\nusd: ' + result.usd);
+          loadStatus(false);
+        });
+      });
+
+      $('run-video').addEventListener('click', function () {
+        const btn = $('run-video');
+        btn.disabled = true;
+        showPre($('video-out'), 'Bezig... video genereren duurt minuten. Laat dit tabblad open.');
+        api('POST', '/video', { prompt: $('video-prompt').value, model: (chosen.default_video_model || '').trim() }, function (err, result) {
+          btn.disabled = false;
+          if (err) return showPre($('video-out'), 'Fout: ' + err);
+          showPre($('video-out'), 'model: ' + result.model + '\nusd: ' + result.usd + '\nurl: ' + result.url);
           loadStatus(false);
         });
       });

@@ -6,7 +6,21 @@ const {
   typeFamily,
   looksLikeVision,
   orderModels,
+  kindFamily,
+  FAMILIES,
 } = require('./lib/aimlapi');
+
+/** Which settings key holds the pinned model for each family. */
+const SETTING_BY_KIND = {
+  chat: 'default_model',
+  vision: 'vision_model',
+  image: 'default_image_model',
+  video: 'default_video_model',
+  tts: 'default_tts_model',
+  stt: 'default_stt_model',
+  ocr: 'default_ocr_model',
+  embedding: 'default_embedding_model',
+};
 
 module.exports = {
 
@@ -30,9 +44,15 @@ module.exports = {
         count: catalog.length,
         chatCount: family('chat'),
         imageCount: family('image'),
+        videoCount: family('video'),
+        ttsCount: family('tts'),
+        sttCount: family('stt'),
+        ocrCount: family('ocr'),
+        embeddingCount: family('embedding'),
         updatedAt: client.catalogAge === null ? null : new Date(Date.now() - client.catalogAge).toISOString(),
         stale: client.catalogStale,
       },
+      spend: typeof homey.app._spend === 'function' ? homey.app._spend() : null,
       // What the app would use right now, without any network call.
       // Read the raw settings on purpose: config.defaultChatModel already falls
       // back to a builtin default, so it can never tell "pinned" from "auto".
@@ -40,6 +60,11 @@ module.exports = {
         chat: client.pickModel('chat', homey.settings.get('default_model')).model,
         image: client.pickModel('image', homey.settings.get('default_image_model')).model,
         vision: client.pickModel('vision', homey.settings.get('vision_model')).model,
+        tts: client.pickModel('tts', homey.settings.get('default_tts_model')).model,
+        stt: client.pickModel('stt', homey.settings.get('default_stt_model')).model,
+        ocr: client.pickModel('ocr', homey.settings.get('default_ocr_model')).model,
+        video: client.pickModel('video', homey.settings.get('default_video_model')).model,
+        embedding: client.pickModel('embedding', homey.settings.get('default_embedding_model')).model,
       },
       // "requested" means the user pinned a model; "proven"/"preferred" /
       // "catalog"/"builtin" all mean the app chose one itself and may switch.
@@ -47,6 +72,11 @@ module.exports = {
         chat: client.pickModel('chat', homey.settings.get('default_model')).source,
         image: client.pickModel('image', homey.settings.get('default_image_model')).source,
         vision: client.pickModel('vision', homey.settings.get('vision_model')).source,
+        tts: client.pickModel('tts', homey.settings.get('default_tts_model')).source,
+        stt: client.pickModel('stt', homey.settings.get('default_stt_model')).source,
+        ocr: client.pickModel('ocr', homey.settings.get('default_ocr_model')).source,
+        video: client.pickModel('video', homey.settings.get('default_video_model')).source,
+        embedding: client.pickModel('embedding', homey.settings.get('default_embedding_model')).source,
       },
     };
   },
@@ -64,27 +94,37 @@ module.exports = {
 
   /**
    * The model list behind both the settings picker and the Flow autocompletes.
-   * `kind` (chat|vision|image) is what the caller actually needs; `type` is
-   * still accepted so an older Flow keeps working.
+   * `kind` is what the caller needs (chat|vision|image|video|tts|stt|ocr|
+   * embedding); `type` is still accepted so an older Flow keeps working.
    */
   async models({ homey, query }) {
     const { client } = homey.app;
-    const raw = query.type || query.kind || '';
-    const kind = raw === 'image' ? 'image'
-      : raw === 'vision' ? 'vision'
-        : 'chat';
-    const type = kind === 'image' ? 'openai/image-generations' : 'openai/chat-completions';
-
-    let models = [];
-    try {
-      models = await client.listModelsByType(type, { refresh: query.refresh === '1' });
-    } catch (err) {
-      // The picker must still render during an API hiccup.
-      models = client.catalog();
-    }
+    const raw = String(query.type || query.kind || '');
+    const kind = FAMILIES.includes(raw) || raw === 'vision' ? raw : 'chat';
 
     // "vision" is a use case, not an API family: it lives in the chat list.
-    const family = kind === 'image' ? 'image' : 'chat';
+    const family = kindFamily(kind);
+
+    let models = [];
+    if (kind === 'image' || kind === 'vision' || kind === 'chat') {
+      try {
+        models = await client.listModelsByType(
+          family === 'image' ? 'openai/image-generations' : 'openai/chat-completions',
+          { refresh: query.refresh === '1' },
+        );
+      } catch (err) {
+        // The picker must still render during an API hiccup.
+        models = client.catalog();
+      }
+    } else {
+      try {
+        if (query.refresh === '1') await client.refreshCatalog();
+      } catch (err) {
+        // Same: a stale catalog still lists this family.
+      }
+      models = client.catalog().filter((model) => typeFamily(model.type) === family);
+    }
+
     const ordered = orderModels(models, {
       query: query.q || '',
       family,
@@ -146,4 +186,123 @@ module.exports = {
     return { ok: true };
   },
 
+  // --- 2.0.0 test buttons. Every one of these costs credit, so each is only
+  // reached from a button the user pressed on purpose.
+
+  async tts({ homey, body }) {
+    const text = String((body && body.text) || '').trim();
+    if (!text) throw new Error('Text is empty.');
+
+    const result = await homey.app.client.speak({
+      model: (body && body.model) || undefined,
+      text,
+      voice: (body && body.voice) || undefined,
+      speed: body && typeof body.speed === 'number' ? body.speed : undefined,
+    });
+
+    return {
+      url: result.url,
+      model: result.model,
+      substitutedFrom: result.substitutedFrom || null,
+      usd: result.usd,
+      durationMs: result.durationMs,
+    };
+  },
+
+  async stt({ homey, body }) {
+    const url = String((body && body.url) || '').trim();
+    if (!url) throw new Error('Audio URL is empty.');
+
+    const result = await homey.app.client.transcribe({
+      model: (body && body.model) || undefined,
+      url,
+      language: (body && body.language) || undefined,
+      timeoutMs: 180000,
+    });
+
+    return {
+      text: result.text,
+      language: result.language,
+      model: result.model,
+      usd: result.usd,
+      elapsedMs: result.elapsedMs,
+    };
+  },
+
+  async ocr({ homey, body }) {
+    const url = String((body && body.url) || '').trim();
+    if (!url) throw new Error('Image URL is empty.');
+
+    const isImage = /\.(png|jpe?g|webp|gif|bmp)(\?|$)/i.test(url);
+    const result = await homey.app.client.readText({
+      model: (body && body.model) || undefined,
+      imageUrl: isImage ? url : undefined,
+      documentUrl: isImage ? undefined : url,
+    });
+
+    return {
+      text: result.text,
+      pages: result.pages,
+      model: result.model,
+      usd: result.usd,
+    };
+  },
+
+  async embed({ homey, body }) {
+    const a = String((body && body.a) || '').trim();
+    const b = String((body && body.b) || '').trim();
+    if (!a || !b) throw new Error('Two texts are needed.');
+
+    const result = await homey.app.client.embed({
+      model: (body && body.model) || undefined,
+      input: [a, b],
+    });
+
+    const similarity = result.vectors.length >= 2
+      ? cosineSimilarity(result.vectors[0], result.vectors[1])
+      : null;
+
+    return {
+      model: result.model,
+      dimensions: result.dimensions,
+      similarity: similarity === null ? null : Number(similarity.toFixed(4)),
+      usd: result.usd,
+    };
+  },
+
+  async video({ homey, body }) {
+    const prompt = String((body && body.prompt) || '').trim();
+    if (!prompt) throw new Error('Prompt is empty.');
+
+    const result = await homey.app.client.generateVideo({
+      model: (body && body.model) || undefined,
+      prompt,
+      duration: body && body.duration ? Number(body.duration) : undefined,
+      aspectRatio: (body && body.aspect_ratio) || undefined,
+      timeoutMs: 9 * 60 * 1000,
+    });
+
+    return {
+      url: result.url,
+      model: result.model,
+      usd: result.usd,
+      elapsedMs: result.elapsedMs,
+    };
+  },
+
 };
+
+/** Cosine similarity of two equal-length vectors; 0 when unusable. */
+function cosineSimilarity(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.length) return 0;
+  let dot = 0;
+  let lenA = 0;
+  let lenB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    lenA += a[i] * a[i];
+    lenB += b[i] * b[i];
+  }
+  if (!lenA || !lenB) return 0;
+  return dot / (Math.sqrt(lenA) * Math.sqrt(lenB));
+}

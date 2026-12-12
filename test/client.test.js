@@ -18,9 +18,15 @@ const {
   DEFAULT_IMAGE_MODEL,
   CHAT_TYPE,
   IMAGE_TYPE,
+  TTS_TYPE,
+  STT_TYPE,
+  OCR_TYPE,
+  VIDEO_TYPE,
+  EMBED_TYPE,
   typeFamily,
   looksLikeVision,
   orderModels,
+  kindFamily,
 } = require('../lib/aimlapi');
 
 const ROOT = path.join(__dirname, '..');
@@ -60,10 +66,11 @@ function stubFetch(handler) {
   global.fetch = async (url, options = {}) => {
     const call = { url: String(url), options, body: options.body ? JSON.parse(options.body) : null };
     calls.push(call);
-    const { status = 200, json = {}, text = null } = handler(call) || {};
+    const { status = 200, json = {}, text = null, headers = {} } = handler(call) || {};
     return {
       ok: status >= 200 && status < 300,
       status,
+      headers: { get: (name) => headers[name.toLowerCase()] ?? null },
       text: async () => (text !== null ? text : JSON.stringify(json)),
     };
   };
@@ -382,7 +389,10 @@ test('global tokens: names set in app.js exist in createToken()', () => {
     [...appJs.matchAll(/^\s{8}(\w+): await this\.homey\.flow\.createToken/mg)].map((m) => m[1]),
   );
 
-  assert.deepStrictEqual([...keys].sort(), ['answer', 'image', 'imageUrl', 'model']);
+  // The four original tokens still exist; 2.0.0 adds one per new family.
+  for (const name of ['answer', 'image', 'imageUrl', 'model']) {
+    assert.ok(keys.has(name), `global token "${name}" disappeared`);
+  }
 
   const used = new Set(
     [...appJs.matchAll(/_setToken\('([a-zA-Z]+)'/g)].map((m) => m[1]),
@@ -390,7 +400,7 @@ test('global tokens: names set in app.js exist in createToken()', () => {
   for (const name of used) {
     assert.ok(keys.has(name), `_setToken("${name}") has no matching createToken entry`);
   }
-  assert.ok(created.size >= 4, 'expected at least four global tokens');
+  assert.ok(created.size >= 15, 'expected the 2.0.0 global tokens to be created');
 });
 
 test('manifest: flow cards, api routes and images line up with the code', () => {
@@ -662,7 +672,15 @@ test('typeFamily: renamed API type strings still classify', () => {
   assert.strictEqual(typeFamily('text/chat'), 'chat');
   assert.strictEqual(typeFamily('openai/image-generations'), 'image');
   assert.strictEqual(typeFamily('image/diffusion'), 'image');
-  assert.strictEqual(typeFamily('embedding'), null);
+  // Every family the app can call is classified; batch and realtime are not.
+  assert.strictEqual(typeFamily('embedding'), 'embedding');
+  assert.strictEqual(typeFamily('openai/embeddings'), 'embedding');
+  assert.strictEqual(typeFamily('internal/video-generations/submit'), 'video');
+  assert.strictEqual(typeFamily('internal/text-to-speech'), 'tts');
+  assert.strictEqual(typeFamily('internal/speech-to-text/submit'), 'stt');
+  assert.strictEqual(typeFamily('internal/optical-character-recognition'), 'ocr');
+  assert.strictEqual(typeFamily('anthropic/batches'), null);
+  assert.strictEqual(typeFamily('realtime/openai-realtime'), null);
   assert.strictEqual(typeFamily(''), null);
 
   // A renamed chat type must not empty the catalog or break autocomplete.
@@ -699,7 +717,18 @@ test('api /status reports which model came from where', async () => {
 
   const status = await api.status({ homey });
 
-  assert.deepStrictEqual(status.sources, { chat: 'preferred', image: 'preferred', vision: 'preferred' });
+  assert.deepStrictEqual(status.sources, {
+    chat: 'preferred',
+    image: 'preferred',
+    vision: 'preferred',
+    // The fixture catalog holds chat and image models only, so the newer
+    // families correctly report the built-in default they fall back to.
+    tts: 'builtin',
+    stt: 'builtin',
+    ocr: 'builtin',
+    video: 'builtin',
+    embedding: 'builtin',
+  });
   assert.strictEqual(status.effective.vision, 'google/gemini-2.5-flash');
 
   // Pinning a model must be reported as a deliberate choice, not automatic.
@@ -1028,7 +1057,11 @@ test('settings page offers a real picker with an automatic option and a search f
 test('manifest: the new cards carry the tokens a Flow can use', () => {
   const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
   const ids = app.flow.actions.map((c) => c.id);
-  assert.deepStrictEqual(ids, ['ask_ai', 'generate_image', 'describe_image', 'summarize_text', 'translate_text']);
+  assert.deepStrictEqual(ids, [
+    'ask_ai', 'generate_image', 'describe_image', 'summarize_text', 'translate_text',
+    'ask_ai_number', 'ai_choose', 'ask_ai_json', 'ask_ai_thread', 'ai_forget_thread',
+    'speak_text', 'transcribe_audio', 'read_image_text', 'generate_video', 'compare_text',
+  ]);
 
   const tokensOf = (id) => {
     const card = app.flow.actions.find((c) => c.id === id);
@@ -1041,14 +1074,25 @@ test('manifest: the new cards carry the tokens a Flow can use', () => {
   assert.deepStrictEqual(tokensOf('describe_image'), ['answer', 'model', 'total_tokens']);
   assert.deepStrictEqual(tokensOf('summarize_text'), ['summary', 'model', 'total_tokens']);
   assert.deepStrictEqual(tokensOf('translate_text'), ['translation', 'model', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('ask_ai_number'), ['value', 'raw', 'model', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('ai_choose'), ['choice', 'index', 'raw', 'model']);
+  assert.deepStrictEqual(tokensOf('ask_ai_json'), ['value', 'json', 'field', 'model']);
+  assert.deepStrictEqual(tokensOf('ask_ai_thread'), ['answer', 'model', 'thread', 'turns', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('speak_text'), ['url', 'model', 'usd']);
+  assert.deepStrictEqual(tokensOf('transcribe_audio'), ['text', 'language', 'model']);
+  assert.deepStrictEqual(tokensOf('read_image_text'), ['text', 'pages', 'model']);
+  assert.deepStrictEqual(tokensOf('generate_video'), ['url', 'model', 'usd']);
+  assert.deepStrictEqual(tokensOf('compare_text'), ['similarity', 'same', 'model']);
 
   const triggerTokens = (id) => {
     const card = app.flow.triggers.find((c) => c.id === id);
     return (card.tokens || []).map((t) => t.name);
   };
   assert.ok(triggerTokens('ai_answered').includes('source'), 'a trigger cannot tell chat from vision');
+  assert.ok(triggerTokens('ai_answered').includes('usd'), 'a trigger cannot tell what the answer cost');
   assert.ok(triggerTokens('image_ready').includes('usd'));
   assert.deepStrictEqual(triggerTokens('ai_failed'), ['prompt', 'reason', 'model', 'card']);
+  assert.deepStrictEqual(triggerTokens('spend_limit_reached'), ['usd', 'limit', 'calls']);
 });
 
 test('manifest: every autocomplete arg is offered by app.js, model or not', () => {
@@ -1086,4 +1130,313 @@ test('manifest: a failed call can be caught by a Flow, and answer_contains needs
   const condition = appJs.slice(start, start + 1400);
   assert.ok(condition.includes("settings.get('last_answer')"), 'answer_contains must read the stored answer');
   assert.ok(!condition.includes('this._client.chat'), 'answer_contains must not spend an API call');
+});
+
+// ------------------------------------------- 2.0.0: speech, video, embeddings
+
+test('tts: posts to /v1/tts and returns the audio url with a price', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { calls, restore } = stubFetch(() => ({
+    json: {
+      audio: { url: 'https://cdn.example/speech.mp3' },
+      meta: { model: 'openai/tts-1', usage: { usd_spent: 0.000075 }, metrics: { duration_ms: 1400 } },
+    },
+  }));
+
+  try {
+    const result = await client.speak({ text: 'Hallo', voice: 'alloy' });
+    assert.strictEqual(result.url, 'https://cdn.example/speech.mp3');
+    assert.strictEqual(result.usd, 0.000075);
+    assert.strictEqual(result.durationMs, 1400);
+    assert.strictEqual(calls[0].url, 'https://api.aimlapi.com/v1/tts');
+    assert.strictEqual(calls[0].body.model, 'openai/tts-1');
+    assert.strictEqual(calls[0].body.text, 'Hallo');
+    assert.strictEqual(calls[0].body.voice, 'alloy');
+    // Speed 1 is the default and must not be sent.
+    assert.strictEqual(calls[0].body.speed, undefined);
+  } finally {
+    restore();
+  }
+});
+
+test('tts: audio without a url is an error, not an empty string', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch(() => ({ json: { meta: {} } }));
+  try {
+    await assert.rejects(() => client.speak({ text: 'Hallo' }), (err) => err.code === 'empty_response');
+  } finally {
+    restore();
+  }
+});
+
+test('tts: a retired voice model is swapped for a live one', async () => {
+  const rows = [
+    ['openai/tts-1-hd', TTS_TYPE, 'TTS HD', 'OpenAI', null],
+    ['openai/tts-1', TTS_TYPE, 'TTS', 'OpenAI', null],
+  ];
+  const store = catalogStore(rows);
+  const client = clientWith({ api_key: 'sk-abc' }, { loadCatalog: store.load, saveCatalog: store.save });
+
+  let seen = 0;
+  const { calls, restore } = stubFetch(() => {
+    seen += 1;
+    if (seen === 1) return { status: 404, json: { message: 'Model not found' } };
+    return { json: { audio: { url: 'https://cdn.example/ok.mp3' }, meta: { usage: { usd_spent: 0.0001 } } } };
+  });
+
+  try {
+    const result = await client.speak({ text: 'Hallo', model: 'openai/tts-1-hd' });
+    assert.strictEqual(result.url, 'https://cdn.example/ok.mp3');
+    assert.strictEqual(calls.length, 2);
+    assert.notStrictEqual(calls[1].body.model, 'openai/tts-1-hd');
+  } finally {
+    restore();
+  }
+});
+
+test('stt: creates a job and polls it until the text is there', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  let polls = 0;
+  const { calls, restore } = stubFetch((call) => {
+    if (call.url.endsWith('/v1/stt/create')) return { json: { generation_id: 'job-1' } };
+    polls += 1;
+    if (polls < 2) return { json: { status: 'queued' } };
+    return { json: { status: 'completed', result: { text: 'Test.', language: 'nl' } } };
+  });
+
+  try {
+    const result = await client.transcribe({ url: 'https://example.com/a.mp3', timeoutMs: 30000 });
+    assert.strictEqual(result.text, 'Test.');
+    assert.strictEqual(result.language, 'nl');
+    assert.strictEqual(calls[0].url, 'https://api.aimlapi.com/v1/stt/create');
+    assert.ok(calls.some((c) => c.url.includes('/v1/stt/job-1')));
+  } finally {
+    restore();
+  }
+});
+
+test('stt: a failed job becomes an error, not an empty transcript', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch((call) => {
+    if (call.url.endsWith('/stt/create')) return { json: { generation_id: 'job-2' } };
+    return { json: { status: 'error', error: { message: 'could not download audio' } } };
+  });
+
+  try {
+    await assert.rejects(
+      () => client.transcribe({ url: 'https://example.com/a.mp3', timeoutMs: 30000 }),
+      (err) => err.code === 'job_failed' && /could not download/.test(err.message),
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('stt: a job that never finishes raises job_timeout', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch((call) => {
+    if (call.url.endsWith('/stt/create')) return { json: { generation_id: 'job-3' } };
+    return { json: { status: 'generating' } };
+  });
+
+  try {
+    await assert.rejects(
+      () => client.transcribe({ url: 'https://example.com/a.mp3', timeoutMs: 1200 }),
+      (err) => err.code === 'job_timeout',
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('ocr: joins the markdown of every page', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { calls, restore } = stubFetch(() => ({
+    json: { pages: [{ markdown: '# Factuur' }, { markdown: '842,50 EUR' }] },
+    headers: { 'x-aimlapi-usd-spent': '0.004' },
+  }));
+
+  try {
+    const result = await client.readText({ imageUrl: 'https://example.com/f.jpg' });
+    assert.strictEqual(result.text, '# Factuur\n\n842,50 EUR');
+    assert.strictEqual(result.pages, 2);
+    assert.strictEqual(result.usd, 0.004);
+    assert.strictEqual(calls[0].url, 'https://api.aimlapi.com/v1/ocr');
+    assert.strictEqual(calls[0].body.document.type, 'image_url');
+  } finally {
+    restore();
+  }
+});
+
+test('embeddings: returns the vectors and their size', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { calls, restore } = stubFetch(() => ({
+    json: { model: 'openai/text-embedding-3-small', data: [{ embedding: [1, 0, 0] }, { embedding: [0, 1, 0] }] },
+    headers: { 'x-aimlapi-usd-spent': '0.0000005' },
+  }));
+
+  try {
+    const result = await client.embed({ input: ['a', 'b'] });
+    assert.strictEqual(result.vectors.length, 2);
+    assert.strictEqual(result.dimensions, 3);
+    assert.strictEqual(result.usd, 0.0000005);
+    assert.strictEqual(calls[0].url, 'https://api.aimlapi.com/v1/embeddings');
+  } finally {
+    restore();
+  }
+});
+
+test('video: submits to /v2 and polls with the job id', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  let polls = 0;
+  const { calls, restore } = stubFetch((call) => {
+    if (call.url.endsWith('/v2/video/generations')) return { json: { id: 'vid-1' } };
+    polls += 1;
+    if (polls < 2) return { json: { status: 'generating' } };
+    return { json: { status: 'completed', video: { url: 'https://cdn.example/v.mp4' } } };
+  });
+
+  try {
+    const result = await client.generateVideo({ prompt: 'muur', duration: 5, timeoutMs: 60000 });
+    assert.strictEqual(result.url, 'https://cdn.example/v.mp4');
+    assert.strictEqual(calls[0].url, 'https://api.aimlapi.com/v2/video/generations');
+    assert.strictEqual(calls[0].body.duration, 5);
+    assert.ok(calls[1].url.includes('generation_id=vid-1'));
+  } finally {
+    restore();
+  }
+});
+
+test('video: a video without a url is an error', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch((call) => {
+    if (call.url.endsWith('/v2/video/generations')) return { json: { id: 'vid-2' } };
+    return { json: { status: 'completed', video: {} } };
+  });
+
+  try {
+    await assert.rejects(
+      () => client.generateVideo({ prompt: 'muur', timeoutMs: 30000 }),
+      (err) => err.code === 'empty_response',
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('base url: a custom base with a version is not doubled', async () => {
+  const client = clientWith({ api_key: 'sk-abc', base_url: 'https://proxy.example.com/v1' });
+  const { calls, restore } = stubFetch(() => ({ json: { audio: { url: 'https://x/a.mp3' } } }));
+
+  try {
+    await client.speak({ text: 'Hallo' });
+    assert.strictEqual(calls[0].url, 'https://proxy.example.com/v1/tts');
+  } finally {
+    restore();
+  }
+});
+
+test('base url: video keeps using v2 on a custom host', async () => {
+  const client = clientWith({ api_key: 'sk-abc', base_url: 'https://proxy.example.com/v1' });
+  const { calls, restore } = stubFetch((call) => {
+    if (call.url.endsWith('/video/generations')) return { json: { id: 'vid-3' } };
+    return { json: { status: 'completed', video: { url: 'https://x/v.mp4' } } };
+  });
+
+  try {
+    await client.generateVideo({ prompt: 'muur', timeoutMs: 30000 });
+    assert.strictEqual(calls[0].url, 'https://proxy.example.com/v2/video/generations');
+  } finally {
+    restore();
+  }
+});
+
+test('cost header: used when the json has no usage', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch(() => ({
+    json: { choices: [{ message: { content: 'ok' } }] },
+    headers: { 'x-aimlapi-usd-spent': '0.00042' },
+  }));
+
+  try {
+    const result = await client.chat({ messages: [{ role: 'user', content: 'hi' }] });
+    assert.strictEqual(result.usd, 0.00042);
+  } finally {
+    restore();
+  }
+});
+
+test('cost header: json usage wins over the header', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { restore } = stubFetch(() => ({
+    json: { choices: [{ message: { content: 'ok' } }], usage: { usd_spent: 0.001 } },
+    headers: { 'x-aimlapi-usd-spent': '0.5' },
+  }));
+
+  try {
+    const result = await client.chat({ messages: [{ role: 'user', content: 'hi' }] });
+    assert.strictEqual(result.usd, 0.001);
+  } finally {
+    restore();
+  }
+});
+
+test('websearch: the search mode is passed only when asked for', async () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  const { calls, restore } = stubFetch(() => ({
+    json: { choices: [{ message: { content: 'Vandaag is het droog.' } }] },
+  }));
+
+  try {
+    await client.chat({ model: 'perplexity/sonar', messages: [{ role: 'user', content: 'weer?' }] });
+    assert.strictEqual(calls[0].body.search_mode, undefined);
+
+    await client.chat({
+      model: 'perplexity/sonar',
+      messages: [{ role: 'user', content: 'weer?' }],
+      searchMode: 'web',
+    });
+    assert.strictEqual(calls[1].body.search_mode, 'web');
+  } finally {
+    restore();
+  }
+});
+
+test('pickModel: every family has its own default', () => {
+  const client = clientWith({ api_key: 'sk-abc' });
+  assert.strictEqual(client.pickModel('tts').model, 'openai/tts-1');
+  assert.strictEqual(client.pickModel('stt').model, 'openai/gpt-4o-mini-transcribe');
+  assert.strictEqual(client.pickModel('ocr').model, 'mistral/mistral-ocr-latest');
+  assert.strictEqual(client.pickModel('embedding').model, 'openai/text-embedding-3-small');
+  assert.strictEqual(client.pickModel('video').model, 'alibaba/wan2.1-t2v-turbo');
+  assert.strictEqual(client.pickModel('vision').model, DEFAULT_CHAT_MODEL);
+});
+
+test('pickModel: a family picks from its own models only', () => {
+  const rows = [
+    ['openai/gpt-4o-mini', CHAT_TYPE, 'GPT', 'OpenAI', null],
+    ['acme/voice', TTS_TYPE, 'Voice', 'Acme', null],
+    ['acme/eyes', OCR_TYPE, 'Eyes', 'Acme', null],
+    ['acme/movie', VIDEO_TYPE, 'Movie', 'Acme', null],
+    ['acme/vector', EMBED_TYPE, 'Vector', 'Acme', null],
+    ['acme/ears', STT_TYPE, 'Ears', 'Acme', null],
+  ];
+  const store = catalogStore(rows);
+  const client = clientWith({ api_key: 'sk-abc' }, { loadCatalog: store.load, saveCatalog: store.save });
+
+  assert.strictEqual(client.pickModel('tts').model, 'acme/voice');
+  assert.strictEqual(client.pickModel('ocr').model, 'acme/eyes');
+  assert.strictEqual(client.pickModel('video').model, 'acme/movie');
+  assert.strictEqual(client.pickModel('embedding').model, 'acme/vector');
+  assert.strictEqual(client.pickModel('stt').model, 'acme/ears');
+  // A chat pick never lands on a voice model.
+  assert.strictEqual(client.pickModel('chat').model, 'openai/gpt-4o-mini');
+});
+
+test('kindFamily: vision is chat, unknown kinds default to chat', () => {
+  assert.strictEqual(kindFamily('vision'), 'chat');
+  assert.strictEqual(kindFamily('image'), 'image');
+  assert.strictEqual(kindFamily('video'), 'video');
+  assert.strictEqual(kindFamily('nonsense'), 'chat');
+  assert.strictEqual(kindFamily(undefined), 'chat');
 });
