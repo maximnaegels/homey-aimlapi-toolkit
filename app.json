@@ -1,6 +1,6 @@
 {
   "id": "com.aimlapi.toolkit",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "sdk": 3,
   "compatibility": ">=12.0.0",
   "runtime": "nodejs",
@@ -12,8 +12,8 @@
     "nl": "AIMLAPI Toolkit"
   },
   "description": {
-    "en": "Ask any AI model or generate images from your Flows, with your own AIMLAPI key.",
-    "nl": "Vraag elk AI-model of genereer afbeeldingen vanuit je Flows, met je eigen AIMLAPI-sleutel."
+    "en": "Ask any AI model, generate images, speech and video from your Flows, with your own AIMLAPI key.",
+    "nl": "Vraag elk AI-model, genereer afbeeldingen, spraak en video vanuit je Flows, met je eigen AIMLAPI-sleutel."
   },
   "category": [
     "tools"
@@ -103,6 +103,15 @@
               "nl": "Soort"
             },
             "example": "chat"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.0002
           }
         ]
       },
@@ -210,6 +219,242 @@
             "example": "ask_ai"
           }
         ]
+      },
+      {
+        "id": "audio_ready",
+        "title": {
+          "en": "AI spoke a text",
+          "nl": "AI sprak een tekst uit"
+        },
+        "hint": {
+          "en": "Fires after the 'Say something with AI' card, with the URL of the audio file.",
+          "nl": "Vuur na de kaart 'Laat AI iets uitspreken', met de URL van het audiobestand."
+        },
+        "tokens": [
+          {
+            "name": "text",
+            "type": "string",
+            "title": {
+              "en": "Text",
+              "nl": "Tekst"
+            },
+            "example": "De living is klaar."
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Audio URL",
+              "nl": "Audio-URL"
+            },
+            "example": "https://cdn.aimlapi.com/…"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/tts-1"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.0001
+          }
+        ]
+      },
+      {
+        "id": "transcript_ready",
+        "title": {
+          "en": "AI transcribed audio",
+          "nl": "AI transcriberde audio"
+        },
+        "hint": {
+          "en": "Fires after the 'Transcribe audio' card.",
+          "nl": "Vuur na de kaart 'Transcribeer audio'."
+        },
+        "tokens": [
+          {
+            "name": "text",
+            "type": "string",
+            "title": {
+              "en": "Transcript",
+              "nl": "Transcriptie"
+            },
+            "example": "Zet de verwarming hoger."
+          },
+          {
+            "name": "language",
+            "type": "string",
+            "title": {
+              "en": "Language",
+              "nl": "Taal"
+            },
+            "example": "nl"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini-transcribe"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 3e-05
+          }
+        ]
+      },
+      {
+        "id": "image_text_ready",
+        "title": {
+          "en": "AI read text from an image",
+          "nl": "AI las tekst uit een afbeelding"
+        },
+        "hint": {
+          "en": "Fires after the 'Read text from an image' card.",
+          "nl": "Vuur na de kaart 'Lees tekst uit een afbeelding'."
+        },
+        "tokens": [
+          {
+            "name": "text",
+            "type": "string",
+            "title": {
+              "en": "Text",
+              "nl": "Tekst"
+            },
+            "example": "Factuur 2026-114, 842,50 EUR"
+          },
+          {
+            "name": "pages",
+            "type": "number",
+            "title": {
+              "en": "Pages",
+              "nl": "Pagina’s"
+            },
+            "example": 1
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "mistral/mistral-ocr-latest"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.004
+          }
+        ]
+      },
+      {
+        "id": "video_ready",
+        "title": {
+          "en": "AI generated a video",
+          "nl": "AI genereerde een video"
+        },
+        "hint": {
+          "en": "Fires after the 'Generate a video' card. Videos take minutes, so give the Flow some room.",
+          "nl": "Vuur na de kaart 'Genereer een video'. Video's duren minuten, dus geef de Flow wat ruimte."
+        },
+        "tokens": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "title": {
+              "en": "Prompt",
+              "nl": "Prompt"
+            },
+            "example": "Een pas geschilderde muur, zonlicht"
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Video URL",
+              "nl": "Video-URL"
+            },
+            "example": "https://cdn.aimlapi.com/…"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "alibaba/wan2.1-t2v-turbo"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.18
+          }
+        ]
+      },
+      {
+        "id": "spend_limit_reached",
+        "title": {
+          "en": "AI budget limit reached",
+          "nl": "AI-budgetlimiet bereikt"
+        },
+        "hint": {
+          "en": "Fires once a day, the first time the 'AI spend stays below' condition sees the total above the limit.",
+          "nl": "Vuur één keer per dag, de eerste keer dat de conditie 'AI-kost blijft onder' het totaal boven de limiet ziet."
+        },
+        "tokens": [
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Spent today (USD)",
+              "nl": "Vandaag besteed (USD)"
+            },
+            "example": 0.42
+          },
+          {
+            "name": "limit",
+            "type": "number",
+            "title": {
+              "en": "Limit (USD)",
+              "nl": "Limiet (USD)"
+            },
+            "example": 0.4
+          },
+          {
+            "name": "calls",
+            "type": "number",
+            "title": {
+              "en": "Calls today",
+              "nl": "Oproepen vandaag"
+            },
+            "example": 12
+          }
+        ]
       }
     ],
     "conditions": [
@@ -287,6 +532,78 @@
             "placeholder": {
               "en": "yes",
               "nl": "ja"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ask_ai_yes_no",
+        "title": {
+          "en": "AI answers a yes/no question",
+          "nl": "AI antwoordt op een ja/nee-vraag"
+        },
+        "titleFormatted": {
+          "en": "AI says yes to [[prompt]] ([[model]])",
+          "nl": "AI zegt ja op [[prompt]] ([[model]])"
+        },
+        "hint": {
+          "en": "Asks AIMLAPI and treats the answer as true or false, so one card can drive a branch. The question and answer are also stored as tokens.",
+          "nl": "Vraagt het aan AIMLAPI en ziet het antwoord als waar of onwaar, zodat één kaart een vertakking kan sturen. De vraag en het antwoord komen ook in tokens."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Question",
+              "nl": "Vraag"
+            },
+            "placeholder": {
+              "en": "Is it dry enough to paint outside today?",
+              "nl": "Is het vandaag droog genoeg om buiten te schilderen?"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ]
+      },
+      {
+        "id": "spend_below",
+        "title": {
+          "en": "AI spend today is below the limit",
+          "nl": "AI-kost vandaag blijft onder de limiet"
+        },
+        "titleFormatted": {
+          "en": "AI spend today is below [[usd]] USD",
+          "nl": "AI-kost vandaag blijft onder [[usd]] USD"
+        },
+        "hint": {
+          "en": "Counts every AIMLAPI call of today, including images, video and speech. Put this before an AI card to stop a loop from spending without end.",
+          "nl": "Telt elke AIMLAPI-oproep van vandaag, ook afbeeldingen, video en spraak. Zet dit vóór een AI-kaart om te voorkomen dat een lus blijft uitgeven."
+        },
+        "args": [
+          {
+            "type": "number",
+            "name": "usd",
+            "title": {
+              "en": "Limit (USD)",
+              "nl": "Limiet (USD)"
+            },
+            "min": 0,
+            "step": 0.01,
+            "placeholder": {
+              "en": "0.50",
+              "nl": "0,50"
             }
           }
         ]
@@ -805,6 +1122,893 @@
             "example": 180
           }
         ]
+      },
+      {
+        "id": "ask_ai_number",
+        "title": {
+          "en": "Ask AI for a number",
+          "nl": "Vraag AI om een getal"
+        },
+        "titleFormatted": {
+          "en": "Ask AI [[prompt]] for a number with [[model]]",
+          "nl": "Vraag AI [[prompt]] om een getal met [[model]]"
+        },
+        "hint": {
+          "en": "The answer is parsed to a real number, so it drops straight into a numeric Flow card. Throws when the model answers without a number.",
+          "nl": "Het antwoord wordt naar een echt getal omgezet, dus het past meteen in een numerieke Flow-kaart. Geeft een fout als het model geen getal antwoordt."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Question",
+              "nl": "Vraag"
+            },
+            "placeholder": {
+              "en": "How many litres of paint for 40 m²?",
+              "nl": "Hoeveel liter verf voor 40 m²?"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "value",
+            "type": "number",
+            "title": {
+              "en": "Number",
+              "nl": "Getal"
+            },
+            "example": 6
+          },
+          {
+            "name": "raw",
+            "type": "string",
+            "title": {
+              "en": "Raw answer",
+              "nl": "Ruw antwoord"
+            },
+            "example": "6"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini"
+          },
+          {
+            "name": "total_tokens",
+            "type": "number",
+            "title": {
+              "en": "Tokens used",
+              "nl": "Gebruikte tokens"
+            },
+            "example": 41
+          }
+        ]
+      },
+      {
+        "id": "ai_choose",
+        "title": {
+          "en": "Let AI choose from a list",
+          "nl": "Laat AI kiezen uit een lijst"
+        },
+        "titleFormatted": {
+          "en": "Let AI choose from [[options]] for [[prompt]] with [[model]]",
+          "nl": "Laat AI kiezen uit [[options]] voor [[prompt]] met [[model]]"
+        },
+        "hint": {
+          "en": "Give the options separated by commas. The answer is matched back to one of them, so the token is always exactly one of your options.",
+          "nl": "Geef de opties gescheiden door komma’s. Het antwoord wordt aan één ervan gekoppeld, dus de token is altijd exact één van jouw opties."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Situation",
+              "nl": "Situatie"
+            },
+            "placeholder": {
+              "en": "Damp wall in the bathroom, customer wants it painted today",
+              "nl": "Vochtige muur in de badkamer, klant wil vandaag schilderen"
+            }
+          },
+          {
+            "type": "text",
+            "name": "options",
+            "title": {
+              "en": "Options (comma separated)",
+              "nl": "Opties (komma gescheiden)"
+            },
+            "placeholder": {
+              "en": "paint today, wait, use primer",
+              "nl": "vandaag schilderen, wachten, primer gebruiken"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "choice",
+            "type": "string",
+            "title": {
+              "en": "Chosen option",
+              "nl": "Gekozen optie"
+            },
+            "example": "use primer"
+          },
+          {
+            "name": "index",
+            "type": "number",
+            "title": {
+              "en": "Option number",
+              "nl": "Optienummer"
+            },
+            "example": 3
+          },
+          {
+            "name": "raw",
+            "type": "string",
+            "title": {
+              "en": "Raw answer",
+              "nl": "Ruw antwoord"
+            },
+            "example": "use primer"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini"
+          }
+        ]
+      },
+      {
+        "id": "ask_ai_json",
+        "title": {
+          "en": "Ask AI for JSON",
+          "nl": "Vraag AI om JSON"
+        },
+        "titleFormatted": {
+          "en": "Ask AI [[prompt]] for JSON field [[field]] with [[model]]",
+          "nl": "Vraag AI [[prompt]] om JSON-veld [[field]] met [[model]]"
+        },
+        "hint": {
+          "en": "Answers with one JSON object. Leave the field empty to get the whole object, or name a field like \"answer\" or \"items.0.name\" to get just that value.",
+          "nl": "Antwoordt met één JSON-object. Laat het veld leeg voor het hele object, of noem een veld zoals \"answer\" of \"items.0.name\" voor alleen die waarde."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Question",
+              "nl": "Vraag"
+            },
+            "placeholder": {
+              "en": "Give the drying time per paint type as JSON",
+              "nl": "Geef de droogtijd per verftype als JSON"
+            }
+          },
+          {
+            "type": "text",
+            "name": "field",
+            "title": {
+              "en": "Field (optional)",
+              "nl": "Veld (optioneel)"
+            },
+            "placeholder": {
+              "en": "answer",
+              "nl": "answer"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "value",
+            "type": "string",
+            "title": {
+              "en": "Value",
+              "nl": "Waarde"
+            },
+            "example": "4 uur"
+          },
+          {
+            "name": "json",
+            "type": "string",
+            "title": {
+              "en": "Whole JSON",
+              "nl": "Volledige JSON"
+            },
+            "example": "{\"answer\":\"4 uur\"}"
+          },
+          {
+            "name": "field",
+            "type": "string",
+            "title": {
+              "en": "Field",
+              "nl": "Veld"
+            },
+            "example": "answer"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini"
+          }
+        ]
+      },
+      {
+        "id": "ask_ai_thread",
+        "title": {
+          "en": "Ask AI in a conversation",
+          "nl": "Vraag AI in een gesprek"
+        },
+        "titleFormatted": {
+          "en": "Ask [[prompt]] in conversation [[thread]] with [[model]] ([[tone]])",
+          "nl": "Vraag [[prompt]] in gesprek [[thread]] met [[model]] ([[tone]])"
+        },
+        "hint": {
+          "en": "The app remembers the last 20 turns per conversation, so a follow-up question makes sense. Use 'Forget a conversation' to start clean.",
+          "nl": "De app onthoudt de laatste 20 beurten per gesprek, zodat een vervolgvraag klopt. Gebruik 'Vergeet een gesprek' om opnieuw te beginnen."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "thread",
+            "title": {
+              "en": "Conversation name",
+              "nl": "Naam van het gesprek"
+            },
+            "placeholder": {
+              "en": "living-room",
+              "nl": "living"
+            }
+          },
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Question",
+              "nl": "Vraag"
+            },
+            "placeholder": {
+              "en": "And what about tomorrow?",
+              "nl": "En morgen?"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          },
+          {
+            "type": "dropdown",
+            "name": "tone",
+            "title": {
+              "en": "Answer style",
+              "nl": "Antwoordstijl"
+            },
+            "values": [
+              {
+                "id": "short",
+                "title": {
+                  "en": "Short, one sentence",
+                  "nl": "Kort, één zin"
+                }
+              },
+              {
+                "id": "normal",
+                "title": {
+                  "en": "Normal",
+                  "nl": "Normaal"
+                }
+              },
+              {
+                "id": "detailed",
+                "title": {
+                  "en": "Detailed",
+                  "nl": "Uitgebreid"
+                }
+              }
+            ]
+          }
+        ],
+        "tokens": [
+          {
+            "name": "answer",
+            "type": "string",
+            "title": {
+              "en": "Answer",
+              "nl": "Antwoord"
+            },
+            "example": "Morgen ook droog."
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini"
+          },
+          {
+            "name": "thread",
+            "type": "string",
+            "title": {
+              "en": "Conversation",
+              "nl": "Gesprek"
+            },
+            "example": "living"
+          },
+          {
+            "name": "turns",
+            "type": "number",
+            "title": {
+              "en": "Turns remembered",
+              "nl": "Bewaarde beurten"
+            },
+            "example": 4
+          },
+          {
+            "name": "total_tokens",
+            "type": "number",
+            "title": {
+              "en": "Tokens used",
+              "nl": "Gebruikte tokens"
+            },
+            "example": 210
+          }
+        ]
+      },
+      {
+        "id": "ai_forget_thread",
+        "title": {
+          "en": "Forget a conversation",
+          "nl": "Vergeet een gesprek"
+        },
+        "titleFormatted": {
+          "en": "Forget conversation [[thread]]",
+          "nl": "Vergeet gesprek [[thread]]"
+        },
+        "hint": {
+          "en": "Clears the remembered turns of one conversation. Nothing else is touched.",
+          "nl": "Wist de bewaarde beurten van één gesprek. Verder blijft alles staan."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "thread",
+            "title": {
+              "en": "Conversation name",
+              "nl": "Naam van het gesprek"
+            },
+            "placeholder": {
+              "en": "living-room",
+              "nl": "living"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "thread",
+            "type": "string",
+            "title": {
+              "en": "Conversation",
+              "nl": "Gesprek"
+            },
+            "example": "living"
+          },
+          {
+            "name": "ok",
+            "type": "boolean",
+            "title": {
+              "en": "Cleared",
+              "nl": "Gewist"
+            },
+            "example": true
+          }
+        ]
+      },
+      {
+        "id": "speak_text",
+        "title": {
+          "en": "Say something with AI",
+          "nl": "Laat AI iets uitspreken"
+        },
+        "titleFormatted": {
+          "en": "Say [[text]] with [[model]] (voice [[voice]], speed [[speed]])",
+          "nl": "Zeg [[text]] met [[model]] (stem [[voice]], snelheid [[speed]])"
+        },
+        "hint": {
+          "en": "Returns a public URL to an audio file, also stored as the token \"Last AI speech URL\". Leave the voice empty for the model default.",
+          "nl": "Geeft een publieke URL naar een audiobestand, ook bewaard als de token \"URL van laatste AI-spraak\". Laat de stem leeg voor de standaard van het model."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "text",
+            "title": {
+              "en": "Text",
+              "nl": "Tekst"
+            },
+            "placeholder": {
+              "en": "The living room is painted.",
+              "nl": "De living is geschilderd."
+            }
+          },
+          {
+            "type": "text",
+            "name": "voice",
+            "title": {
+              "en": "Voice (optional)",
+              "nl": "Stem (optioneel)"
+            },
+            "placeholder": {
+              "en": "alloy",
+              "nl": "alloy"
+            }
+          },
+          {
+            "type": "number",
+            "name": "speed",
+            "title": {
+              "en": "Speed",
+              "nl": "Snelheid"
+            },
+            "min": 0.5,
+            "max": 2,
+            "step": 0.1,
+            "placeholder": {
+              "en": "1",
+              "nl": "1"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Audio URL",
+              "nl": "Audio-URL"
+            },
+            "example": "https://cdn.aimlapi.com/…"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/tts-1"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.0001
+          }
+        ]
+      },
+      {
+        "id": "transcribe_audio",
+        "title": {
+          "en": "Transcribe audio",
+          "nl": "Transcribeer audio"
+        },
+        "titleFormatted": {
+          "en": "Transcribe audio from [[url]] with [[model]] ([[language]])",
+          "nl": "Transcribeer audio van [[url]] met [[model]] ([[language]])"
+        },
+        "hint": {
+          "en": "Needs a publicly reachable audio URL. Leave the language empty to let the model detect it.",
+          "nl": "Vereist een publiek bereikbare audio-URL. Laat de taal leeg om het model zelf te laten detecteren."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "url",
+            "title": {
+              "en": "Audio URL",
+              "nl": "Audio-URL"
+            },
+            "placeholder": {
+              "en": "https://example.com/note.mp3",
+              "nl": "https://example.com/nota.mp3"
+            }
+          },
+          {
+            "type": "text",
+            "name": "language",
+            "title": {
+              "en": "Language (optional)",
+              "nl": "Taal (optioneel)"
+            },
+            "placeholder": {
+              "en": "nl",
+              "nl": "nl"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "text",
+            "type": "string",
+            "title": {
+              "en": "Transcript",
+              "nl": "Transcriptie"
+            },
+            "example": "Zet de verwarming hoger."
+          },
+          {
+            "name": "language",
+            "type": "string",
+            "title": {
+              "en": "Language",
+              "nl": "Taal"
+            },
+            "example": "nl"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/gpt-4o-mini-transcribe"
+          }
+        ]
+      },
+      {
+        "id": "read_image_text",
+        "title": {
+          "en": "Read text from an image",
+          "nl": "Lees tekst uit een afbeelding"
+        },
+        "titleFormatted": {
+          "en": "Read text from [[droptoken]] or [[url]] with [[model]]",
+          "nl": "Lees tekst uit [[droptoken]] of [[url]] met [[model]]"
+        },
+        "hint": {
+          "en": "Drag an image token onto the card, or fill in an image URL. Handy for invoices, labels and paint tins.",
+          "nl": "Sleep een afbeeldingstag op de kaart, of vul een afbeeldings-URL in. Handig voor facturen, etiketten en verfblikken."
+        },
+        "droptoken": [
+          "image"
+        ],
+        "args": [
+          {
+            "type": "text",
+            "name": "url",
+            "title": {
+              "en": "Image URL (optional)",
+              "nl": "Afbeeldings-URL (optioneel)"
+            },
+            "placeholder": {
+              "en": "https://example.com/invoice.jpg",
+              "nl": "https://example.com/factuur.jpg"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "text",
+            "type": "string",
+            "title": {
+              "en": "Text",
+              "nl": "Tekst"
+            },
+            "example": "Factuur 2026-114, 842,50 EUR"
+          },
+          {
+            "name": "pages",
+            "type": "number",
+            "title": {
+              "en": "Pages",
+              "nl": "Pagina’s"
+            },
+            "example": 1
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "mistral/mistral-ocr-latest"
+          }
+        ]
+      },
+      {
+        "id": "generate_video",
+        "title": {
+          "en": "Generate a video",
+          "nl": "Genereer een video"
+        },
+        "titleFormatted": {
+          "en": "Generate a video of [[prompt]] from [[image_url]] with [[model]] ([[seconds]]s)",
+          "nl": "Genereer een video van [[prompt]] vanuit [[image_url]] met [[model]] ([[seconds]]s)"
+        },
+        "hint": {
+          "en": "Takes minutes, not seconds: the card waits up to 8 minutes and then raises a normal Flow error. Costs start around 0.20 USD per video.",
+          "nl": "Duurt minuten, geen seconden: de kaart wacht tot 8 minuten en geeft dan een gewone Flow-fout. Kosten starten rond 0,20 USD per video."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "prompt",
+            "title": {
+              "en": "Prompt",
+              "nl": "Prompt"
+            },
+            "placeholder": {
+              "en": "A freshly painted wall in morning light",
+              "nl": "Een pas geschilderde muur in ochtendlicht"
+            }
+          },
+          {
+            "type": "text",
+            "name": "image_url",
+            "title": {
+              "en": "Start image (optional)",
+              "nl": "Startafbeelding (optioneel)"
+            },
+            "placeholder": {
+              "en": "https://example.com/room.jpg",
+              "nl": "https://example.com/kamer.jpg"
+            }
+          },
+          {
+            "type": "number",
+            "name": "seconds",
+            "title": {
+              "en": "Seconds",
+              "nl": "Seconden"
+            },
+            "min": 1,
+            "max": 15,
+            "step": 1,
+            "placeholder": {
+              "en": "5",
+              "nl": "5"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "url",
+            "type": "string",
+            "title": {
+              "en": "Video URL",
+              "nl": "Video-URL"
+            },
+            "example": "https://cdn.aimlapi.com/…"
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "alibaba/wan2.1-t2v-turbo"
+          },
+          {
+            "name": "usd",
+            "type": "number",
+            "title": {
+              "en": "Cost (USD)",
+              "nl": "Kost (USD)"
+            },
+            "example": 0.18
+          }
+        ]
+      },
+      {
+        "id": "compare_text",
+        "title": {
+          "en": "Compare two texts",
+          "nl": "Vergelijk twee teksten"
+        },
+        "titleFormatted": {
+          "en": "Compare [[text_a]] with [[text_b]] using [[model]] (threshold [[threshold]])",
+          "nl": "Vergelijk [[text_a]] met [[text_b]] met [[model]] (drempel [[threshold]])"
+        },
+        "hint": {
+          "en": "Returns a similarity between 0 and 1, and \"same\" when it is above the threshold. Costs a fraction of a cent, no chat model needed.",
+          "nl": "Geeft een gelijkenis tussen 0 en 1, en \"gelijk\" wanneer die boven de drempel zit. Kost een fractie van een cent, zonder chatmodel."
+        },
+        "args": [
+          {
+            "type": "text",
+            "name": "text_a",
+            "title": {
+              "en": "First text",
+              "nl": "Eerste tekst"
+            },
+            "placeholder": {
+              "en": "De living moet dringend geschilderd worden",
+              "nl": "De living moet dringend geschilderd worden"
+            }
+          },
+          {
+            "type": "text",
+            "name": "text_b",
+            "title": {
+              "en": "Second text",
+              "nl": "Tweede tekst"
+            },
+            "placeholder": {
+              "en": "De woonkamer heeft een nieuwe laag nodig",
+              "nl": "De woonkamer heeft een nieuwe laag nodig"
+            }
+          },
+          {
+            "type": "number",
+            "name": "threshold",
+            "title": {
+              "en": "Threshold",
+              "nl": "Drempel"
+            },
+            "min": 0,
+            "max": 1,
+            "step": 0.05,
+            "placeholder": {
+              "en": "0.8",
+              "nl": "0,8"
+            }
+          },
+          {
+            "type": "autocomplete",
+            "name": "model",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "placeholder": {
+              "en": "Automatic",
+              "nl": "Automatisch"
+            }
+          }
+        ],
+        "tokens": [
+          {
+            "name": "similarity",
+            "type": "number",
+            "title": {
+              "en": "Similarity",
+              "nl": "Gelijkenis"
+            },
+            "example": 0.91
+          },
+          {
+            "name": "same",
+            "type": "boolean",
+            "title": {
+              "en": "Above threshold",
+              "nl": "Boven de drempel"
+            },
+            "example": true
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "title": {
+              "en": "Model",
+              "nl": "Model"
+            },
+            "example": "openai/text-embedding-3-small"
+          }
+        ]
       }
     ]
   },
@@ -832,6 +2036,26 @@
     "reload": {
       "method": "POST",
       "path": "/reload"
+    },
+    "tts": {
+      "method": "POST",
+      "path": "/tts"
+    },
+    "stt": {
+      "method": "POST",
+      "path": "/stt"
+    },
+    "ocr": {
+      "method": "POST",
+      "path": "/ocr"
+    },
+    "embed": {
+      "method": "POST",
+      "path": "/embed"
+    },
+    "video": {
+      "method": "POST",
+      "path": "/video"
     }
   }
 }

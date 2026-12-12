@@ -1,7 +1,7 @@
-One AI key, every model. AIMLAPI Toolkit brings chat, image generation and image understanding straight into your Flows, using your own AI/ML API account.
+One AI key, every model. AIMLAPI Toolkit brings chat, image generation, speech, video and image understanding straight into your Flows, using your own AI/ML API account.
 
-The everyday use is simple: a customer sends a message and AI summarizes it before you read it, a camera snapshot gets described before the Flow decides what to do, or a freshly painted room is turned into a picture for a quote. Questions, pictures and image descriptions all run on the same key, so there is nothing to switch between.
+The everyday use is simple. A customer sends a message and AI summarizes it before you read it. A camera snapshot gets described before the Flow decides what to do. A freshly painted room is turned into a picture for a quote, a voice note is transcribed into a task, a photo of a paint tin is read out loud as text, or a short clip is generated to show a colour before a single wall is touched. Questions, pictures, speech, video and image descriptions all run on the same key, so there is nothing to switch between.
 
 What makes it hold up over time is what you do not see. Model names come and go, and a Flow that depends on one specific name breaks the day that model is retired. This app keeps its own list of available models up to date in the background, remembers which model actually answered, and quietly moves to a working one when a provider pulls the plug. A Flow that runs today still runs next year, without you re-picking anything.
 
-If you do want control, you get it: pick a model from a searchable list in the app settings, or leave it on Automatic and never think about model names again.
+If you do want control, you get it: pick a model from a searchable list in the app settings, one list per kind of work, or leave it on Automatic and never think about model names again. And because video and image generation cost real money, you can set a daily budget: a Flow of yours can warn you the moment it is reached.
