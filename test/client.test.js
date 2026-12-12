@@ -27,6 +27,7 @@ const {
   looksLikeVision,
   orderModels,
   kindFamily,
+  budgetState,
 } = require('../lib/aimlapi');
 
 const ROOT = path.join(__dirname, '..');
@@ -1439,4 +1440,132 @@ test('kindFamily: vision is chat, unknown kinds default to chat', () => {
   assert.strictEqual(kindFamily('video'), 'video');
   assert.strictEqual(kindFamily('nonsense'), 'chat');
   assert.strictEqual(kindFamily(undefined), 'chat');
+});
+
+// ------------------------------------------------------------------ budget
+
+test('budgetState: off without a limit, and the thresholds are 80% and 100%', () => {
+  assert.strictEqual(budgetState(0, 0), 'off');
+  assert.strictEqual(budgetState(3, 0), 'off');
+  assert.strictEqual(budgetState(3, undefined), 'off');
+  assert.strictEqual(budgetState(3, null), 'off');
+  assert.strictEqual(budgetState(3, -1), 'off');
+  assert.strictEqual(budgetState(3, 'abc'), 'off');
+
+  assert.strictEqual(budgetState(0, 10), 'ok');
+  assert.strictEqual(budgetState(7.99, 10), 'ok');
+  assert.strictEqual(budgetState(8, 10), 'near');
+  assert.strictEqual(budgetState(9.99, 10), 'near');
+  assert.strictEqual(budgetState(10, 10), 'over');
+  assert.strictEqual(budgetState(12, 10), 'over');
+});
+
+test('budgetState: junk in the spend is treated as zero, not as NaN', () => {
+  assert.strictEqual(budgetState(NaN, 10), 'ok');
+  assert.strictEqual(budgetState(undefined, 10), 'ok');
+  assert.strictEqual(budgetState('2.5', 10), 'ok');
+  assert.strictEqual(budgetState(-4, 10), 'ok');
+});
+
+// ------------------------------------------------------------------ device
+
+test('manifest: the status driver is complete and wired to the app', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+
+  assert.deepStrictEqual(app.drivers.map((d) => d.id), ['aimlapi-status']);
+
+  const dir = path.join(ROOT, 'drivers', 'aimlapi-status');
+  const compose = JSON.parse(fs.readFileSync(path.join(dir, 'driver.compose.json'), 'utf8'));
+  const deviceJs = fs.readFileSync(path.join(dir, 'device.js'), 'utf8');
+  const driverJs = fs.readFileSync(path.join(dir, 'driver.js'), 'utf8');
+  const flowCompose = JSON.parse(fs.readFileSync(path.join(dir, 'driver.flow.compose.json'), 'utf8'));
+
+  // Every declared capability must have a localized title, and be used.
+  for (const capability of compose.capabilities) {
+    const options = compose.capabilitiesOptions[capability];
+    assert.ok(options, `capability "${capability}" has no options block`);
+    assert.ok(options.title.en && options.title.nl, `capability "${capability}" is not localized`);
+
+    const used = deviceJs.includes(`'${capability}'`) || driverJs.includes(`'${capability}'`);
+    assert.ok(used, `capability "${capability}" is declared but never used`);
+  }
+
+  // Enum capabilities need a complete, localized value set.
+  const values = compose.capabilitiesOptions.aimlapi_budget.values.map((v) => v.id);
+  assert.deepStrictEqual(values, ['off', 'ok', 'near', 'over']);
+
+  // The same value set must exist on the device trigger.
+  const trigger = flowCompose.triggers.find((t) => t.id === 'aimlapi_budget_changed');
+  assert.ok(trigger, 'missing aimlapi_budget_changed trigger');
+  assert.deepStrictEqual(trigger.args[0].values.map((v) => v.id), values);
+  assert.ok(driverJs.includes('aimlapi_budget_changed'), 'budget trigger is never registered');
+
+  for (const size of ['small', 'large']) {
+    const rel = compose.images[size];
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing driver image ${rel}`);
+  }
+
+  assert.ok(fs.existsSync(path.join(dir, 'pair', 'add.html')), 'missing pair view');
+  assert.strictEqual(compose.pair[0].id, 'add');
+
+  // The pair handler returns devices, and the app can find the driver back.
+  assert.ok(driverJs.includes("setHandler('list_devices'"), 'no list_devices handler');
+  assert.ok(appJs.includes('getDriver(\'aimlapi-status\')'), 'app never reaches the driver');
+});
+
+test('manifest: both languages are declared and the pair name is translated', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+
+  assert.deepStrictEqual(app.languages.sort(), ['en', 'nl']);
+
+  for (const language of app.languages) {
+    const file = path.join(ROOT, 'locales', `${language}.json`);
+    assert.ok(fs.existsSync(file), `missing locales/${language}.json`);
+    const strings = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.ok(strings.pair && strings.pair.device_name, `${language}: pair.device_name is missing`);
+  }
+});
+
+test('app: the status snapshot and its reset are real app methods', () => {
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const apiJs = fs.readFileSync(path.join(ROOT, 'api.js'), 'utf8');
+
+  assert.ok(/statusSnapshot\(\)\s*{/.test(appJs), 'statusSnapshot is missing');
+  assert.ok(/async resetSpendToday\(\)\s*{/.test(appJs), 'resetSpendToday is missing');
+  assert.ok(/_publishStatus\(\)\s*{/.test(appJs), '_publishStatus is missing');
+
+  // The snapshot must be defensive: a snapshot before a key or a spend exists
+  // still has to answer all five fields.
+  for (const field of ['ready', 'usd', 'calls', 'limit', 'lastAnswer']) {
+    assert.ok(appJs.includes(`${field}:`), `snapshot is missing ${field}`);
+  }
+
+  // A reset clears the day instead of only the token.
+  assert.ok(/spend_limit/.test(apiJs), 'api status does not report the limit');
+});
+
+test('manifest: the driver entry mirrors driver.compose.json exactly', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const compose = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'drivers', 'aimlapi-status', 'driver.compose.json'), 'utf8'),
+  );
+
+  // The validator resolves capabilities, images and options from the manifest,
+  // while the runtime uses the compose file. Two sources, so they must agree.
+  const entry = app.drivers.find((d) => d.id === 'aimlapi-status');
+  assert.ok(entry, 'driver missing from the manifest');
+
+  for (const key of ['name', 'class', 'capabilities', 'capabilitiesOptions', 'images', 'pair']) {
+    assert.deepStrictEqual(entry[key], compose[key], `driver.${key} drifted from the compose file`);
+  }
+
+  // Every custom capability must also be declared app-wide, or the validator
+  // rejects the driver.
+  for (const capability of compose.capabilities) {
+    if (capability.startsWith('button.')) continue;
+    assert.ok(app.capabilities[capability], `custom capability "${capability}" is not declared`);
+    assert.ok(app.capabilities[capability].title.en, `"${capability}" has no English title`);
+    assert.ok(app.capabilities[capability].title.nl, `"${capability}" has no Dutch title`);
+  }
 });

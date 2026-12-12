@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #12212e;
+      background: #fff;
+    }
+    h1 { font-size: 17px; margin: 0 0 8px; }
+    p { font-size: 14px; line-height: 1.45; color: #4a5c6b; margin: 0 0 14px; }
+    ul { margin: 0 0 14px; padding-left: 18px; font-size: 14px; color: #4a5c6b; }
+    li { margin-bottom: 5px; }
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      border: 0;
+      border-radius: 10px;
+      background: #12212e;
+      color: #fff;
+    }
+    button[disabled] { opacity: .5; }
+  </style>
+</head>
+<body>
+  <h1 id="title">AIMLAPI status</h1>
+  <p id="intro">Adding this tile gives you a live view of the app: is the key set, what did today cost, how many calls ran and where you stand against the budget.</p>
+
+  <ul>
+    <li id="li1">Today's spending and call count</li>
+    <li id="li2">A budget state you can alert on</li>
+    <li id="li3">The last answer, straight on the tile</li>
+  </ul>
+
+  <p id="note">Everything is read-only — the app does the work, this only shows it.</p>
+
+  <button id="add" disabled>Add</button>
+
+  <script>
+    var L = {
+      en: {
+        title: 'AIMLAPI status',
+        intro: 'Adding this tile gives you a live view of the app: is the key set, what did today cost, how many calls ran and where you stand against the budget.',
+        li1: "Today's spending and call count",
+        li2: 'A budget state you can alert on',
+        li3: 'The last answer, straight on the tile',
+        note: 'Everything is read-only — the app does the work, this only shows it.',
+        add: 'Add',
+        exists: 'This app already has a status tile. Adding another one gives you a second tile too.',
+        failed: 'Could not read the app state.'
+      },
+      nl: {
+        title: 'AIMLAPI-status',
+        intro: 'Met deze tegel zie je live wat de app doet: is de sleutel gezet, wat kostte vandaag, hoeveel oproepen liepen er en waar sta je tegenover het budget.',
+        li1: 'Verbruik en aantal oproepen van vandaag',
+        li2: 'Een budgetstatus waarop je kunt alarmeren',
+        li3: 'Het laatste antwoord, meteen op de tegel',
+        note: 'Alles is alleen-lezen — de app doet het werk, deze tegel toont het.',
+        add: 'Toevoegen',
+        exists: 'Deze app heeft al een statustegel. Nog een toevoegen geeft je een tweede tegel erbij.',
+        failed: 'Kon de app-status niet lezen.'
+      }
+    };
+
+    function onHomeyReady(Homey) {
+      var lang = (Homey.getLanguage && Homey.getLanguage()) || 'en';
+      var t = L[lang] || L.en;
+
+      document.getElementById('title').textContent = t.title;
+      document.getElementById('intro').textContent = t.intro;
+      document.getElementById('li1').textContent = t.li1;
+      document.getElementById('li2').textContent = t.li2;
+      document.getElementById('li3').textContent = t.li3;
+      document.getElementById('note').textContent = t.note;
+
+      var button = document.getElementById('add');
+      button.textContent = t.add;
+
+      Homey.ready();
+
+      Homey.emit('list_devices')
+        .then(function (devices) {
+          if (!devices || !devices.length) {
+            document.getElementById('note').textContent = t.exists;
+            button.textContent = t.add + ' (2)';
+          }
+          button.disabled = false;
+        })
+        .catch(function () {
+          document.getElementById('note').textContent = t.failed;
+        });
+
+      button.addEventListener('click', function () {
+        button.disabled = true;
+        Homey.done();
+      });
+    }
+  </script>
+</body>
+</html>

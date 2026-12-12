@@ -1,0 +1,111 @@
+{
+  "name": {
+    "en": "AIMLAPI status",
+    "nl": "AIMLAPI-status"
+  },
+  "class": "sensor",
+  "capabilities": [
+    "aimlapi_ready",
+    "aimlapi_budget",
+    "aimlapi_spend_today",
+    "aimlapi_calls_today",
+    "aimlapi_last_answer",
+    "button.reset"
+  ],
+  "capabilitiesOptions": {
+    "aimlapi_ready": {
+      "title": {
+        "en": "API ready",
+        "nl": "API gereed"
+      },
+      "insights": true
+    },
+    "aimlapi_budget": {
+      "title": {
+        "en": "Budget",
+        "nl": "Budget"
+      },
+      "values": [
+        {
+          "id": "off",
+          "title": {
+            "en": "No limit set",
+            "nl": "Geen limiet ingesteld"
+          }
+        },
+        {
+          "id": "ok",
+          "title": {
+            "en": "Within budget",
+            "nl": "Binnen budget"
+          }
+        },
+        {
+          "id": "near",
+          "title": {
+            "en": "Almost at the limit",
+            "nl": "Bijna aan de limiet"
+          }
+        },
+        {
+          "id": "over",
+          "title": {
+            "en": "Over the limit",
+            "nl": "Over de limiet"
+          }
+        }
+      ]
+    },
+    "aimlapi_spend_today": {
+      "title": {
+        "en": "Spent today",
+        "nl": "Vandaag verbruikt"
+      },
+      "units": {
+        "en": "$",
+        "nl": "$"
+      },
+      "decimals": 4,
+      "insights": true,
+      "min": 0,
+      "step": 0.0001
+    },
+    "aimlapi_calls_today": {
+      "title": {
+        "en": "Calls today",
+        "nl": "Oproepen vandaag"
+      },
+      "units": {
+        "en": "calls",
+        "nl": "oproepen"
+      },
+      "decimals": 0,
+      "insights": true,
+      "min": 0,
+      "step": 1
+    },
+    "aimlapi_last_answer": {
+      "title": {
+        "en": "Last answer",
+        "nl": "Laatste antwoord"
+      },
+      "insights": true
+    },
+    "button.reset": {
+      "title": {
+        "en": "Reset today's counter",
+        "nl": "Teller van vandaag wissen"
+      },
+      "insights": false
+    }
+  },
+  "pair": [
+    {
+      "id": "add"
+    }
+  ],
+  "images": {
+    "small": "/drivers/aimlapi-status/assets/images/small.png",
+    "large": "/drivers/aimlapi-status/assets/images/large.png"
+  }
+}

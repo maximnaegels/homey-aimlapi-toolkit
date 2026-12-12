@@ -60,6 +60,14 @@ Every action card also returns its result as its own tag, so two Flows running a
 
 Image, video and speech generation are billed per call. Every card reports what it cost in an `usd` tag, the settings page shows a running total for today, and the `AI spend today is below the limit` condition fires `AI budget limit reached` the moment a limit you pass to it is crossed. Put that condition first in any Flow that can call AI in a loop.
 
+## Status tile
+
+Pairing the **AIMLAPI status** device puts the app on a dashboard: whether a working key is set, what today already cost, how many calls ran, the last answer, and a budget state (no limit / within budget / almost at the limit / over the limit). Spending and call count are logged to Insights, so the history is chartable without extra Flow. The tile has a reset button for today's counter, and `Budget state changed` fires when the app enters or leaves a zone.
+
+Set the daily limit in the settings page. At 80% the tile turns to `almost at the limit`, at 100% to `over`. It is a warning, not a hard stop: the Flow condition above still decides whether a Flow is allowed to proceed. Leaving the limit empty or at 0 turns the whole thing off.
+
+The tile is read-only on purpose — the app does the work, the tile mirrors it. Every value is written only when it changes, so Insights stays a readable chart instead of a wall of identical samples.
+
 ## Model selection that survives the years
 
 Model names come and go. A Flow that hard-codes one name breaks the day that model is retired. So the app:
@@ -88,11 +96,14 @@ Set the key in the app settings (App instellingen → AIMLAPI). It is stored in 
 ```
 app.js                 app lifecycle, Flow card registration
 api.js                 Homey API endpoints used by the settings page
-lib/aimlapi.js         API client, model catalogue, model ordering/picking, polling
-settings/index.html    settings page: key, model pickers, diagnostics
+lib/aimlapi.js         API client, model catalogue, model ordering/picking, polling, budget thresholds
+drivers/aimlapi-status status tile: driver, device, pair view, capability definitions
+settings/index.html    settings page: key, model pickers, budget, diagnostics
 assets/                icon (svg/png) and App Store images (250x175, 500x350, 1000x700)
+locales/               app-level strings (en, nl)
 tools/make-images.js   regenerates the App Store images from the brand mark
-test/client.test.js    node:test suite for the client and picker (no network)
+test/client.test.js    node:test suite for the client, the picker and the manifest
+test/device.test.js    node:test suite for the status tile, with a stubbed Homey runtime
 ```
 
 ## Tests
