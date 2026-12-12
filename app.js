@@ -5,6 +5,8 @@ const {
   AimlApiClient,
   imageToDataUrl,
   typeFamily,
+  looksLikeVision,
+  orderModels,
 } = require('./lib/aimlapi');
 
 // Homey images stay registered until unregistered, so keep a small ring buffer.
@@ -35,6 +37,10 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       // still knows its models right after a reboot without internet.
       loadCatalog: () => this.homey.settings.get('model_catalog') || null,
       saveCatalog: (catalog) => this.homey.settings.set('model_catalog', catalog),
+      // Which model actually answered last time, per kind. Survives restarts,
+      // so the app keeps preferring a model it has seen work.
+      loadProven: () => this.homey.settings.get('proven_models') || null,
+      saveProven: (proven) => this.homey.settings.set('proven_models', proven),
     });
 
     this.homey.settings.on('set', (key) => {
@@ -220,50 +226,127 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     this._registerAskCard();
     this._registerImageCard();
     this._registerVisionCard();
+    this._registerSummarizeCard();
+    this._registerTranslateCard();
     this._registerReadyCondition();
+    this._registerAnswerContainsCondition();
+  }
+
+  /**
+   * One place for a chat call that has to behave the same everywhere: pick the
+   * model, ask, remember the result, publish it as global tokens, fire the
+   * trigger and — when it fails — fire "AI call failed" before rethrowing so
+   * the Flow itself still shows an error.
+   */
+  async _runChat({ card, prompt, model, system, kind = 'chat' }) {
+    const wanted = this._modelId(model)
+      || this._client.pickModel(kind, kind === 'vision' ? this.homey.settings.get('vision_model') : this.homey.settings.get('default_model')).model;
+
+    let result;
+    try {
+      result = await this._client.chat({
+        model: wanted,
+        kind,
+        messages: this._messages(prompt, system),
+      });
+    } catch (err) {
+      this._reportFailure(card, prompt, wanted, err);
+      throw err;
+    }
+
+    const answer = (result.text || '').trim();
+    if (!answer) {
+      this._reportFailure(card, prompt, result.model || wanted, new Error(`${result.model} gaf een leeg antwoord.`));
+      throw new Error(`${result.model} gaf een leeg antwoord.`);
+    }
+
+    await this._remember('last_answer', {
+      prompt,
+      answer,
+      model: result.model,
+      at: new Date().toISOString(),
+    });
+
+    const tokens = {
+      answer,
+      model: result.model,
+      total_tokens: (result.usage && result.usage.total_tokens) || 0,
+    };
+
+    this._fire('ai_answered', {
+      prompt,
+      answer,
+      model: result.model,
+      total_tokens: tokens.total_tokens,
+      source: kind,
+    });
+
+    await this._setToken('answer', answer);
+    await this._setToken('model', result.model);
+
+    return { ...tokens, result };
+  }
+
+  /**
+   * The answer style is a small dropdown instead of a free-text system prompt:
+   * it is one tap in a Flow and it cannot be left half-filled. "json" is the
+   * one people actually need, to feed a value into another card.
+   */
+  _toneInstruction(tone) {
+    switch (String(tone || 'normal')) {
+      case 'short':
+        return 'Answer in one short sentence, in the language of the question. No preamble.';
+      case 'detailed':
+        return 'Answer thoroughly but stay on topic, in the language of the question.';
+      case 'json':
+        return 'Answer with a single valid JSON object and nothing else: no markdown, no explanation.';
+      default:
+        return 'Answer clearly and concisely, in the language of the question.';
+    }
+  }
+
+  /** An optional instruction becomes a system message; empty means none. */
+  _messages(prompt, system) {
+    const messages = [];
+    const instruction = String(system || '').trim();
+    if (instruction) messages.push({ role: 'system', content: instruction });
+    messages.push({ role: 'user', content: prompt });
+    return messages;
+  }
+
+  /** Tell a Flow that a call failed, so it can warn instead of staying silent. */
+  _reportFailure(card, prompt, model, err) {
+    const reason = (err && (err.message || err.code)) || 'onbekende fout';
+    this.log(`Flow card ${card} failed: ${reason}`);
+    this._fire('ai_failed', {
+      prompt: String(prompt || ''),
+      reason: String(reason).slice(0, 200),
+      model: String(model || ''),
+      card,
+    });
   }
 
   _registerAskCard() {
     const card = this.homey.flow.getActionCard('ask_ai');
 
     card.registerArgumentAutocompleteListener('model', async (query) =>
-      this._autocompleteModels('openai/chat-completions', query));
+      this._autocompleteModels('chat', query));
 
     card.registerRunListener(async (args) => {
       const prompt = String(args.prompt || '').trim();
       if (!prompt) throw new Error('De vraag is leeg.');
 
-      const model = this._modelId(args.model) || this._client.pickModel('chat', this.homey.settings.get('default_model')).model;
-      const result = await this._client.chat({
-        model,
-        kind: 'chat',
-        messages: [{ role: 'user', content: prompt }],
-      });
-
-      const answer = (result.text || '').trim();
-      if (!answer) throw new Error(`${result.model} gaf een leeg antwoord.`);
-
-      await this._remember('last_answer', {
+      const outcome = await this._runChat({
+        card: 'ask_ai',
         prompt,
-        answer,
-        model: result.model,
-        at: new Date().toISOString(),
+        model: args.model,
+        system: this._toneInstruction(args.tone),
       });
-
-      this._fire('ai_answered', {
-        prompt,
-        answer,
-        model: result.model,
-        total_tokens: (result.usage && result.usage.total_tokens) || 0,
-      });
-
-      await this._setToken('answer', answer);
-      await this._setToken('model', result.model);
 
       return {
-        answer,
-        model: result.model,
-        total_tokens: (result.usage && result.usage.total_tokens) || 0,
+        answer: outcome.answer,
+        model: outcome.model,
+        total_tokens: outcome.total_tokens,
       };
     });
   }
@@ -272,18 +355,26 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     const card = this.homey.flow.getActionCard('generate_image');
 
     card.registerArgumentAutocompleteListener('model', async (query) =>
-      this._autocompleteModels('openai/image-generations', query));
+      this._autocompleteModels('image', query));
 
     card.registerRunListener(async (args) => {
       const prompt = String(args.prompt || '').trim();
       if (!prompt) throw new Error('De prompt is leeg.');
 
-      const model = this._modelId(args.model) || this._client.pickModel('image', this.homey.settings.get('default_image_model')).model;
-      const result = await this._client.generateImage({
-        model,
-        prompt,
-        aspectRatio: args.aspect_ratio || '1:1',
-      });
+      const model = this._modelId(args.model)
+        || this._client.pickModel('image', this.homey.settings.get('default_image_model')).model;
+
+      let result;
+      try {
+        result = await this._client.generateImage({
+          model,
+          prompt,
+          aspectRatio: args.aspect_ratio || '1:1',
+        });
+      } catch (err) {
+        this._reportFailure('generate_image', prompt, model, err);
+        throw err;
+      }
 
       const image = await this._registerImage(result);
       const url = result.url || '';
@@ -301,6 +392,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         image,
         url,
         model: result.model,
+        usd: typeof result.usd === 'number' ? result.usd : 0,
       });
 
       await this._setToken('image', image);
@@ -310,6 +402,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         image,
         url,
         usd: typeof result.usd === 'number' ? result.usd : 0,
+        model: result.model,
       };
     });
   }
@@ -317,30 +410,47 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
   _registerVisionCard() {
     const card = this.homey.flow.getActionCard('describe_image');
 
+    card.registerArgumentAutocompleteListener('model', async (query) =>
+      this._autocompleteModels('vision', query));
+
     card.registerRunListener(async (args) => {
       const image = args.droptoken;
       if (!image) throw new Error('Geen afbeeldingstag ontvangen.');
 
       const question = String(args.prompt || '').trim() || 'Beschrijf deze afbeelding in detail.';
-      // An empty setting means "pick automatically", so the preference order
-      // and the live catalog decide — the same rule as chat and image.
-      const model = this._client.pickModel('vision', this.homey.settings.get('vision_model')).model;
+      const wanted = this._modelId(args.model)
+        || this._client.pickModel('vision', this.homey.settings.get('vision_model')).model;
 
-      const dataUrl = await imageToDataUrl(image);
-      const result = await this._client.chat({
-        model,
-        kind: 'vision',
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: question },
-            { type: 'image_url', image_url: { url: dataUrl, detail: 'auto' } },
+      let dataUrl;
+      try {
+        dataUrl = await imageToDataUrl(image);
+      } catch (err) {
+        this._reportFailure('describe_image', question, wanted, err);
+        throw err;
+      }
+
+      let result;
+      try {
+        result = await this._client.chat({
+          model: wanted,
+          kind: 'vision',
+          messages: [
+            { role: 'user', content: [
+              { type: 'text', text: question },
+              { type: 'image_url', image_url: { url: dataUrl, detail: 'auto' } },
+            ] },
           ],
-        }],
-      });
+        });
+      } catch (err) {
+        this._reportFailure('describe_image', question, wanted, err);
+        throw err;
+      }
 
       const answer = (result.text || '').trim();
-      if (!answer) throw new Error(`${result.model} gaf een leeg antwoord.`);
+      if (!answer) {
+        this._reportFailure('describe_image', question, result.model || wanted, new Error('Leeg antwoord.'));
+        throw new Error(`${result.model} gaf een leeg antwoord.`);
+      }
 
       await this._remember('last_answer', {
         prompt: question,
@@ -349,17 +459,103 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         at: new Date().toISOString(),
       });
 
+      const totalTokens = (result.usage && result.usage.total_tokens) || 0;
+
       this._fire('ai_answered', {
         prompt: question,
         answer,
         model: result.model,
-        total_tokens: (result.usage && result.usage.total_tokens) || 0,
+        total_tokens: totalTokens,
+        source: 'vision',
       });
 
       await this._setToken('answer', answer);
       await this._setToken('model', result.model);
 
-      return { answer };
+      return { answer, model: result.model, total_tokens: totalTokens };
+    });
+  }
+
+  _registerSummarizeCard() {
+    const card = this.homey.flow.getActionCard('summarize_text');
+
+    card.registerArgumentAutocompleteListener('model', async (query) =>
+      this._autocompleteModels('chat', query));
+
+    card.registerRunListener(async (args) => {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('De tekst is leeg.');
+
+      const length = String(args.length || '3 bullets');
+      const system = `You summarize text. Answer in ${length}, in the same language as the text, with no preamble.`;
+
+      const outcome = await this._runChat({
+        card: 'summarize_text',
+        prompt: text,
+        model: args.model,
+        system,
+      });
+
+      return {
+        summary: outcome.answer,
+        model: outcome.model,
+        total_tokens: outcome.total_tokens,
+      };
+    });
+  }
+
+  _registerTranslateCard() {
+    const card = this.homey.flow.getActionCard('translate_text');
+
+    card.registerArgumentAutocompleteListener('model', async (query) =>
+      this._autocompleteModels('chat', query));
+
+    card.registerRunListener(async (args) => {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('De tekst is leeg.');
+
+      const language = String(args.language || 'Dutch');
+      const system = `You translate text to ${language}. Answer with the translation only, no explanation.`;
+
+      const outcome = await this._runChat({
+        card: 'translate_text',
+        prompt: text,
+        model: args.model,
+        system,
+      });
+
+      return {
+        translation: outcome.answer,
+        model: outcome.model,
+        total_tokens: outcome.total_tokens,
+      };
+    });
+  }
+
+  /**
+   * Branch on the last answer without another API call: "does it say yes?" is
+   * the most common thing a Flow wants to know, and paying for it twice is silly.
+   */
+  _registerAnswerContainsCondition() {
+    const card = this.homey.flow.getConditionCard('answer_contains');
+
+    card.registerRunListener(async (args) => {
+      const stored = this.homey.settings.get('last_answer');
+      const answer = String((stored && stored.answer) || '');
+      const mode = String(args.mode || 'contains');
+      const needle = String(args.needle || '');
+
+      if (!answer) return false;
+      if (mode === 'equals') return answer.trim().toLowerCase() === needle.trim().toLowerCase();
+      if (mode === 'starts') return answer.trim().toLowerCase().startsWith(needle.trim().toLowerCase());
+      if (mode === 'regex') {
+        try {
+          return new RegExp(needle, 'i').test(answer);
+        } catch (err) {
+          throw new Error(`Ongeldige regex: ${err.message}`);
+        }
+      }
+      return answer.toLowerCase().includes(needle.toLowerCase());
     });
   }
 
@@ -386,41 +582,47 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     }
   }
 
-  async _autocompleteModels(type, query = '') {
-    const kind = typeFamily(type) === 'image' ? 'image' : 'chat';
+  /**
+   * Autocomplete for the Flow cards: "Automatic" first, then a vision filter
+   * for vision cards, then the live catalog filtered by the typed query.
+   */
+  async _autocompleteModels(kind, query = '') {
+    const family = kind === 'image' ? 'image' : 'chat';
     const fallback = this._client.pickModel(kind).model;
+    const auto = {
+      name: 'Automatisch (aanbevolen)',
+      id: '',
+      description: 'De app kiest een model dat werkt en schakelt zelf over',
+    };
 
     let models = [];
     try {
-      models = await this._client.listModelsByType(type);
+      models = await this._client.listModelsByType(
+        family === 'image' ? 'openai/image-generations' : 'openai/chat-completions',
+      );
     } catch (err) {
       this.log(`Model list unavailable, using defaults: ${err.message}`);
-      return [{ name: fallback, id: fallback, description: 'Standaard (modellenlijst niet beschikbaar)' }];
+      return [auto, { name: fallback, id: fallback, description: 'Standaard (modellenlijst niet beschikbaar)' }];
     }
 
-    const needle = String(query || '').toLowerCase();
-    const seen = new Set();
-    const results = [];
+    const ordered = orderModels(models, {
+      query,
+      family,
+      visionFirst: kind === 'vision',
+    });
 
-    for (const model of models) {
-      if (!model || !model.id || seen.has(model.id)) continue;
-      const haystack = `${model.id} ${model.name || ''} ${model.developer || ''}`.toLowerCase();
-      if (needle && !haystack.includes(needle)) continue;
-      seen.add(model.id);
-      results.push({
-        name: model.id,
-        id: model.id,
-        description: [model.developer, model.name].filter(Boolean).join(' · ') || undefined,
-      });
-    }
+    const results = ordered.slice(0, 60).map((model) => ({
+      name: model.id,
+      id: model.id,
+      description: [
+        looksLikeVision(model) ? 'beeld' : null,
+        model.developer,
+        model.name,
+      ].filter(Boolean).join(' · ') || undefined,
+    }));
 
-    results.sort((a, b) => a.name.localeCompare(b.name));
-
-    if (results.length === 0 && !needle) {
-      return [{ name: fallback, id: fallback, description: 'Standaard' }];
-    }
-
-    return results.slice(0, 60);
+    if (results.length === 0 && String(query || '').trim()) return [];
+    return [auto, ...results];
   }
 
   async _registerImage(result) {

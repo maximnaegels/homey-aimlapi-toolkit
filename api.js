@@ -2,7 +2,11 @@
 
 // The settings page talks to the app through these endpoints so the key is
 // only ever read on the Homey side, never trusted from the browser.
-const { typeFamily } = require('./lib/aimlapi');
+const {
+  typeFamily,
+  looksLikeVision,
+  orderModels,
+} = require('./lib/aimlapi');
 
 module.exports = {
 
@@ -37,8 +41,8 @@ module.exports = {
         image: client.pickModel('image', homey.settings.get('default_image_model')).model,
         vision: client.pickModel('vision', homey.settings.get('vision_model')).model,
       },
-      // "requested" means the user pinned a model; "preferred"/"catalog" /
-      // "builtin" all mean the app chose one itself and can switch on its own.
+      // "requested" means the user pinned a model; "proven"/"preferred" /
+      // "catalog"/"builtin" all mean the app chose one itself and may switch.
       sources: {
         chat: client.pickModel('chat', homey.settings.get('default_model')).source,
         image: client.pickModel('image', homey.settings.get('default_image_model')).source,
@@ -58,26 +62,45 @@ module.exports = {
     return result;
   },
 
+  /**
+   * The model list behind both the settings picker and the Flow autocompletes.
+   * `kind` (chat|vision|image) is what the caller actually needs; `type` is
+   * still accepted so an older Flow keeps working.
+   */
   async models({ homey, query }) {
     const { client } = homey.app;
-    const type = query.type || 'openai/chat-completions';
-    const models = await client.listModelsByType(type, { refresh: query.refresh === '1' });
-    const seen = new Set();
-    const out = [];
+    const raw = query.type || query.kind || '';
+    const kind = raw === 'image' ? 'image'
+      : raw === 'vision' ? 'vision'
+        : 'chat';
+    const type = kind === 'image' ? 'openai/image-generations' : 'openai/chat-completions';
 
-    for (const model of models) {
-      if (!model || !model.id || seen.has(model.id)) continue;
-      seen.add(model.id);
-      out.push({
-        id: model.id,
-        name: model.name || model.id,
-        developer: model.developer || '',
-        releasedAt: model.releasedAt || null,
-      });
+    let models = [];
+    try {
+      models = await client.listModelsByType(type, { refresh: query.refresh === '1' });
+    } catch (err) {
+      // The picker must still render during an API hiccup.
+      models = client.catalog();
     }
 
-    out.sort((a, b) => a.id.localeCompare(b.id));
-    return out;
+    // "vision" is a use case, not an API family: it lives in the chat list.
+    const family = kind === 'image' ? 'image' : 'chat';
+    const ordered = orderModels(models, {
+      query: query.q || '',
+      family,
+      visionFirst: kind === 'vision',
+    });
+
+    const limit = Number(query.limit) > 0 ? Number(query.limit) : 400;
+
+    return ordered.slice(0, limit).map((model) => ({
+      id: model.id,
+      name: model.name || model.id,
+      developer: model.developer || '',
+      releasedAt: model.releasedAt || null,
+      contextLength: model.contextLength || null,
+      vision: looksLikeVision(model),
+    }));
   },
 
   async chat({ homey, body }) {

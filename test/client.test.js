@@ -19,6 +19,8 @@ const {
   CHAT_TYPE,
   IMAGE_TYPE,
   typeFamily,
+  looksLikeVision,
+  orderModels,
 } = require('../lib/aimlapi');
 
 const ROOT = path.join(__dirname, '..');
@@ -810,4 +812,278 @@ test('vision: a plain server error does not trigger substitution', async () => {
   } finally {
     restore();
   }
+});
+
+test('pickModel prefers a model that already answered, over the hard-coded list', () => {
+  const store = catalogStore(LIVE_ROWS);
+  const proven = { chat: 'google/gemini-2.5-flash' };
+  const client = clientWith(
+    { api_key: 'sk-abc' },
+    { loadCatalog: store.load, saveCatalog: store.save, loadProven: () => proven },
+  );
+
+  const picked = client.pickModel('chat');
+  assert.strictEqual(picked.model, 'google/gemini-2.5-flash');
+  assert.strictEqual(picked.source, 'proven');
+
+  // A proven model that is gone from the catalog must not win.
+  proven.chat = 'retired/gone';
+  const next = clientWith(
+    { api_key: 'sk-abc' },
+    { loadCatalog: store.load, saveCatalog: store.save, loadProven: () => proven },
+  ).pickModel('chat');
+  assert.strictEqual(next.source, 'preferred');
+});
+
+test('a successful call is remembered and survives a restart', async () => {
+  const store = catalogStore(LIVE_ROWS);
+  let saved = null;
+  const opts = {
+    loadCatalog: store.load,
+    saveCatalog: store.save,
+    loadProven: () => saved,
+    saveProven: (value) => { saved = value; },
+  };
+
+  const { restore } = stubFetch(() => ({
+    json: { model: 'google/gemini-2.5-flash', choices: [{ message: { content: 'hoi' } }] },
+  }));
+
+  try {
+    const client = clientWith({ api_key: 'sk-abc' }, opts);
+    await client.chat({ model: 'google/gemini-2.5-flash', messages: [{ role: 'user', content: 'x' }] });
+  } finally {
+    restore();
+  }
+
+  assert.deepStrictEqual(saved, { chat: 'google/gemini-2.5-flash' });
+
+  const restarted = clientWith({ api_key: 'sk-abc' }, opts);
+  assert.strictEqual(restarted.pickModel('chat').source, 'proven');
+  assert.strictEqual(restarted.pickModel('chat').model, 'google/gemini-2.5-flash');
+});
+
+test('a failed call is not remembered as proven', async () => {
+  const store = catalogStore(LIVE_ROWS);
+  let saved = null;
+  const client = clientWith(
+    { api_key: 'sk-abc' },
+    {
+      loadCatalog: store.load,
+      saveCatalog: store.save,
+      loadProven: () => saved,
+      saveProven: (value) => { saved = value; },
+    },
+  );
+
+  const { restore } = stubFetch(() => ({ status: 500, json: { message: 'boom' } }));
+  try {
+    await assert.rejects(() => client.chat({ messages: [{ role: 'user', content: 'x' }] }));
+  } finally {
+    restore();
+  }
+
+  assert.strictEqual(saved, null);
+});
+
+// ------------------------------------------------------- model picker layer
+
+test('catalog: compact rows keep context length and a vision flag', async () => {
+  const store = catalogStore([]);
+  const { restore } = stubFetch(() => ({
+    json: {
+      data: [
+        {
+          id: 'openai/gpt-4o-mini',
+          type: CHAT_TYPE,
+          info: { name: 'GPT-4o mini', developer: 'OpenAI', contextLength: 128000, description: 'Multimodal.' },
+        },
+        {
+          id: 'acme/plain-text',
+          type: CHAT_TYPE,
+          info: { name: 'Plain', developer: 'Acme', contextLength: 8000, description: 'A small text model.' },
+        },
+        { id: 'acme/painter', type: IMAGE_TYPE, info: { name: 'Painter' } },
+      ],
+    },
+  }));
+
+  try {
+    const client = clientWith({ api_key: 'sk-abc' }, { loadCatalog: store.load, saveCatalog: store.save });
+    await client.refreshCatalog();
+
+    const plain = store.state.models.find((row) => row[0] === 'acme/plain-text');
+    assert.strictEqual(plain[4], 8000, 'context length is persisted');
+    assert.strictEqual(plain[5], null, 'a miss is not persisted as a hard "no"');
+
+    const vision = store.state.models.find((row) => row[0] === 'openai/gpt-4o-mini');
+    assert.strictEqual(vision[5], 1, 'a vision model is persisted as 1');
+
+    // After a restart the flags are read back from the compact rows.
+    const booted = clientWith({ api_key: 'sk-abc' }, { loadCatalog: store.load, saveCatalog: store.save });
+    const models = booted.catalog();
+    assert.strictEqual(models.find((m) => m.id === 'openai/gpt-4o-mini').contextLength, 128000);
+    assert.strictEqual(looksLikeVision(models.find((m) => m.id === 'openai/gpt-4o-mini')), true);
+  } finally {
+    restore();
+  }
+});
+
+test('looksLikeVision: ids and descriptions decide, image models never count', () => {
+  assert.strictEqual(looksLikeVision({ id: 'google/gemini-2.5-flash', type: CHAT_TYPE }), true);
+  assert.strictEqual(looksLikeVision({ id: 'acme/vision-pro', type: CHAT_TYPE }), true);
+  assert.strictEqual(looksLikeVision({ id: 'acme/mystery', type: CHAT_TYPE, description: 'Takes images as input.' }), true);
+  assert.strictEqual(looksLikeVision({ id: 'acme/mystery', type: CHAT_TYPE, description: 'Coding only.' }), false);
+  assert.strictEqual(looksLikeVision({ id: 'acme/painter', type: IMAGE_TYPE }), false);
+  // An explicit flag from the catalog wins over the heuristic.
+  assert.strictEqual(looksLikeVision({ id: 'acme/mystery', type: CHAT_TYPE, vision: false }), false);
+});
+
+test('orderModels: searchable, family-filtered, vision first for a vision picker', () => {
+  const models = [
+    { id: 'a/alpha', type: CHAT_TYPE, name: 'Alpha', developer: 'A' },
+    { id: 'b/vision', type: CHAT_TYPE, name: 'Vision', developer: 'B' },
+    { id: 'c/paint', type: IMAGE_TYPE, name: 'Paint', developer: 'C' },
+  ];
+
+  const chat = orderModels(models, { family: 'chat' });
+  assert.deepStrictEqual(chat.map((m) => m.id), ['a/alpha', 'b/vision']);
+
+  const vision = orderModels(models, { family: 'chat', visionFirst: true });
+  assert.strictEqual(vision[0].id, 'b/vision', 'a vision model is listed first');
+
+  assert.deepStrictEqual(orderModels(models, { query: 'paint' }).map((m) => m.id), ['c/paint']);
+  assert.deepStrictEqual(orderModels(models, { query: 'dev: C' }), []);
+});
+
+test('pickModel: a vision pick never silently lands on a text-only model', () => {
+  const rows = [
+    ['acme/text-only', CHAT_TYPE, 'Text', 'Acme', null],
+    ['acme/sees-images', CHAT_TYPE, 'Sees', 'Acme', 128000, 1],
+  ];
+  const store = catalogStore(rows);
+  const client = clientWith({ api_key: 'sk-abc' }, { loadCatalog: store.load, saveCatalog: store.save });
+
+  assert.strictEqual(client.pickModel('vision').model, 'acme/sees-images');
+  assert.strictEqual(client.pickModel('vision').source, 'catalog');
+});
+
+test('api /models: kind=vision lists vision models first and survives an outage', async () => {
+  const api = require('../api');
+  const rows = [
+    ['acme/aaa-text', CHAT_TYPE, 'Text', 'Acme', 8000, null],
+    ['acme/zzz-vision', CHAT_TYPE, 'Sees', 'Acme', 200000, 1],
+    ['acme/painter', IMAGE_TYPE, 'Painter', 'Acme', null, null],
+  ];
+  const store = catalogStore(rows);
+
+  const client = new AimlApiClient({
+    getConfig: () => ({ apiKey: 'sk-abc', baseUrl: 'https://api.aimlapi.com/v1' }),
+    loadCatalog: store.load,
+    saveCatalog: store.save,
+  });
+
+  const homey = { app: { client } };
+
+  const { restore } = stubFetch(() => ({ status: 503, json: { message: 'down' } }));
+  try {
+    // No network: the persisted catalog must still back the picker.
+    const vision = await api.models({ homey, query: { kind: 'vision' } });
+    assert.strictEqual(vision[0].id, 'acme/zzz-vision');
+    assert.strictEqual(vision[0].vision, true);
+    assert.strictEqual(vision[0].contextLength, 200000);
+    assert.ok(vision.every((m) => m.id !== 'acme/painter'), 'image models stay out of a vision list');
+
+    const images = await api.models({ homey, query: { kind: 'image' } });
+    assert.deepStrictEqual(images.map((m) => m.id), ['acme/painter']);
+
+    const search = await api.models({ homey, query: { kind: 'chat', q: 'zzz' } });
+    assert.deepStrictEqual(search.map((m) => m.id), ['acme/zzz-vision']);
+  } finally {
+    restore();
+  }
+});
+
+test('settings page offers a real picker with an automatic option and a search field', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'settings/index.html'), 'utf8');
+
+  for (const kind of ['chat', 'image', 'vision']) {
+    assert.ok(html.includes(`id="list-${kind}"`), `missing model list for ${kind}`);
+    assert.ok(html.includes(`id="search-${kind}"`), `missing search field for ${kind}`);
+    assert.ok(html.includes(`id="now-${kind}"`), `missing current-model label for ${kind}`);
+  }
+
+  assert.ok(html.includes('data-field="default_model"'), 'chat picker is not wired to its setting');
+  assert.ok(html.includes('data-field="default_image_model"'));
+  assert.ok(html.includes('data-field="vision_model"'));
+  assert.ok(html.includes('id="custom_model"'), 'no escape hatch for an unlisted model id');
+
+  // The old free-text + datalist setup must be gone.
+  assert.ok(!/<datalist/i.test(html), 'datalist is still used instead of a picker');
+  assert.ok(!/list="chat-models"/.test(html));
+});
+
+// ------------------------------------------------------------ flow card layer
+
+test('manifest: the new cards carry the tokens a Flow can use', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const ids = app.flow.actions.map((c) => c.id);
+  assert.deepStrictEqual(ids, ['ask_ai', 'generate_image', 'describe_image', 'summarize_text', 'translate_text']);
+
+  const tokensOf = (id) => {
+    const card = app.flow.actions.find((c) => c.id === id);
+    return (card.tokens || []).map((t) => t.name);
+  };
+
+  // Every Then-card returns something an Advanced Flow can consume.
+  assert.deepStrictEqual(tokensOf('ask_ai'), ['answer', 'model', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('generate_image'), ['image', 'url', 'usd', 'model']);
+  assert.deepStrictEqual(tokensOf('describe_image'), ['answer', 'model', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('summarize_text'), ['summary', 'model', 'total_tokens']);
+  assert.deepStrictEqual(tokensOf('translate_text'), ['translation', 'model', 'total_tokens']);
+
+  const triggerTokens = (id) => {
+    const card = app.flow.triggers.find((c) => c.id === id);
+    return (card.tokens || []).map((t) => t.name);
+  };
+  assert.ok(triggerTokens('ai_answered').includes('source'), 'a trigger cannot tell chat from vision');
+  assert.ok(triggerTokens('image_ready').includes('usd'));
+  assert.deepStrictEqual(triggerTokens('ai_failed'), ['prompt', 'reason', 'model', 'card']);
+});
+
+test('manifest: every autocomplete arg is offered by app.js, model or not', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+
+  for (const card of app.flow.actions) {
+    for (const arg of card.args || []) {
+      if (arg.type !== 'autocomplete') continue;
+      // The listener must be registered for this exact arg name.
+      const pattern = new RegExp(`registerArgumentAutocompleteListener\\('${arg.name}'`);
+      assert.ok(pattern.test(appJs), `card "${card.id}" has no autocomplete listener for "${arg.name}"`);
+    }
+  }
+
+  // Every action card that can fail reports it, so a Flow can react.
+  for (const card of app.flow.actions) {
+    assert.ok(
+      appJs.includes(`'${card.id}'`) || appJs.includes(`"${card.id}"`),
+      `action card "${card.id}" is not implemented`,
+    );
+  }
+});
+
+test('manifest: a failed call can be caught by a Flow, and answer_contains needs no API call', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+
+  assert.ok(app.flow.triggers.some((t) => t.id === 'ai_failed'));
+  assert.ok(app.flow.conditions.some((c) => c.id === 'answer_contains'));
+
+  // The condition reads the remembered answer instead of spending a request.
+  const start = appJs.indexOf('_registerAnswerContainsCondition() {', appJs.indexOf('_registerAnswerContainsCondition()') + 1);
+  assert.ok(start > -1, 'answer_contains is not registered');
+  const condition = appJs.slice(start, start + 1400);
+  assert.ok(condition.includes("settings.get('last_answer')"), 'answer_contains must read the stored answer');
+  assert.ok(!condition.includes('this._client.chat'), 'answer_contains must not spend an API call');
 });
