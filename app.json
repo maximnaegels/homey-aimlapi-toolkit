@@ -459,6 +459,66 @@
             "example": 12
           }
         ]
+      },
+      {
+        "id": "aimlapi_budget_changed",
+        "title": {
+          "en": "Budget state changed",
+          "nl": "Budgetstatus gewijzigd"
+        },
+        "titleFormatted": {
+          "en": "Budget state changed to [[state]]",
+          "nl": "Budgetstatus gewijzigd naar [[state]]"
+        },
+        "hint": {
+          "en": "Fires when today's spending enters or leaves a budget zone. Set the daily limit in the app settings.",
+          "nl": "Vuur wanneer het verbruik van vandaag in of uit een budgetzone gaat. Stel de daglimiet in bij de app-instellingen."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "device",
+            "filter": "driver_id=aimlapi-status"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "nl": "Status"
+            },
+            "values": [
+              {
+                "id": "off",
+                "title": {
+                  "en": "No limit set",
+                  "nl": "Geen limiet ingesteld"
+                }
+              },
+              {
+                "id": "ok",
+                "title": {
+                  "en": "Within budget",
+                  "nl": "Binnen budget"
+                }
+              },
+              {
+                "id": "near",
+                "title": {
+                  "en": "Almost at the limit",
+                  "nl": "Bijna aan de limiet"
+                }
+              },
+              {
+                "id": "over",
+                "title": {
+                  "en": "Over the limit",
+                  "nl": "Over de limiet"
+                }
+              }
+            ]
+          }
+        ]
       }
     ],
     "conditions": [
@@ -480,8 +540,8 @@
           "nl": "Laatste AI-antwoord !{{komt overeen met|komt niet overeen met}}"
         },
         "titleFormatted": {
-          "en": "Last AI answer [[mode]] [[needle]]",
-          "nl": "Laatste AI-antwoord [[mode]] [[needle]]"
+          "en": "Last AI answer !{{matches|does not match}} [[mode]] [[needle]]",
+          "nl": "Laatste AI-antwoord !{{komt overeen met|komt niet overeen met}} [[mode]] [[needle]]"
         },
         "hint": {
           "en": "Checks the answer of the last 'Ask AI' or 'Let AI look at an image' card. Handy to branch on a yes/no answer.",
@@ -547,8 +607,8 @@
           "nl": "AI antwoordt op een ja/nee-vraag"
         },
         "titleFormatted": {
-          "en": "AI says yes to [[prompt]] ([[model]])",
-          "nl": "AI zegt ja op [[prompt]] ([[model]])"
+          "en": "AI !{{says yes|says no}} to [[prompt]] ([[model]])",
+          "nl": "AI zegt !{{ja|nee}} op [[prompt]] ([[model]])"
         },
         "hint": {
           "en": "Asks AIMLAPI and treats the answer as true or false, so one card can drive a branch. The question and answer are also stored as tokens.",
@@ -588,8 +648,8 @@
           "nl": "AI-kost vandaag blijft onder de limiet"
         },
         "titleFormatted": {
-          "en": "AI spend today is below [[usd]] USD",
-          "nl": "AI-kost vandaag blijft onder [[usd]] USD"
+          "en": "AI spend today !{{is|is not}} below [[usd]] USD",
+          "nl": "AI-kost vandaag !{{blijft|blijft niet}} onder [[usd]] USD"
         },
         "hint": {
           "en": "Counts every AIMLAPI call of today, including images, video and speech. Put this before an AI card to stop a loop from spending without end.",
@@ -2162,8 +2222,7 @@
           "title": {
             "en": "Last answer",
             "nl": "Laatste antwoord"
-          },
-          "insights": true
+          }
         },
         "button.reset": {
           "title": {
@@ -2242,7 +2301,7 @@
       ],
       "getable": true,
       "setable": false,
-      "uiComponent": "picker"
+      "uiComponent": "sensor"
     },
     "aimlapi_spend_today": {
       "type": "number",

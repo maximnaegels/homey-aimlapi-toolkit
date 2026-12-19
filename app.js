@@ -249,13 +249,15 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     const image = this.homey.settings.get('last_image');
     if (image && image.url) {
       await this._setToken('imageUrl', image.url);
-      try {
-        const tokenImage = await this.homey.images.createImage();
-        tokenImage.setUrl(image.url);
-        await this._setToken('image', tokenImage);
-        this._images.push(tokenImage);
-      } catch (err) {
-        this.error(`Could not restore image token: ${err.message}`);
+      if (/^https:\/\//i.test(image.url)) {
+        try {
+          const tokenImage = await this.homey.images.createImage();
+          tokenImage.setUrl(image.url);
+          await this._setToken('image', tokenImage);
+          this._images.push(tokenImage);
+        } catch (err) {
+          this.error(`Could not restore image token: ${err.message}`);
+        }
       }
     }
 
@@ -333,29 +335,53 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
    */
   statusSnapshot() {
     const spend = this._spend();
+    const stored = this.homey.settings.get('last_answer');
+    const lastAnswer = stored && typeof stored === 'object'
+      ? String(stored.answer || '')
+      : String(stored || '');
 
     return {
       ready: this._client.isConfigured,
       usd: spend.usd,
       calls: spend.calls,
       limit: Number(this.homey.settings.get('spend_limit')) || 0,
-      lastAnswer: String(this.homey.settings.get('last_answer') || '') || '',
+      lastAnswer: lastAnswer,
     };
   }
 
-  /** Push the snapshot to every paired status device, if there is one. */
+  /** Push the snapshot to every paired status device, coalesced per tick. */
   _publishStatus() {
+    if (this._publishQueued) return;
+    this._publishQueued = true;
+    Promise.resolve().then(() => {
+      this._publishQueued = false;
+      try {
+        this.homey.drivers.getDriver('aimlapi-status').pushStatus();
+      } catch {
+        // No status tile paired: the Flow tokens still carry the same values.
+      }
+    });
+  }
+
+  /** Local YYYY-MM-DD key in Homey's timezone, falling back to UTC. */
+  _todayKey() {
     try {
-      this.homey.drivers.getDriver('aimlapi-status').pushStatus();
+      const timeZone = this.homey && this.homey.clock && typeof this.homey.clock.getTimezone === 'function'
+        ? this.homey.clock.getTimezone()
+        : null;
+      if (timeZone) {
+        return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+      }
     } catch {
-      // No status tile paired: the Flow tokens still carry the same values.
+      // Fall through to UTC.
     }
+    return new Date().toISOString().slice(0, 10);
   }
 
   /** The reset button on the status tile. */
   async resetSpendToday() {
-    const today = new Date().toISOString().slice(0, 10);
-    this._remember('spend_today', { date: today, usd: 0, calls: 0, byKind: {}, warnedFor: null });
+    const today = this._todayKey();
+    await this._remember('spend_today', { date: today, usd: 0, calls: 0, byKind: {}, warnedFor: null });
 
     await this._setToken('spend', 0);
     await this._setToken('calls', 0);
@@ -367,7 +393,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
    * one number in settings, readable as a token and a condition.
    */
   _spend() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this._todayKey();
     const stored = this.homey.settings.get('spend_today');
 
     if (!stored || stored.date !== today) {
@@ -387,7 +413,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
    * Record what a call cost. A call without a price still counts as a call:
    * "how often did this run" is useful on its own.
    */
-  _recordSpend(usd, kind) {
+  async _recordSpend(usd, kind) {
     const spend = this._spend();
     const value = typeof usd === 'number' && Number.isFinite(usd) ? usd : 0;
 
@@ -395,9 +421,9 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     spend.calls += 1;
     spend.byKind[kind] = (Number(spend.byKind[kind]) || 0) + value;
 
-    this._remember('spend_today', spend);
-    this._setToken('spend', Number(spend.usd.toFixed(6)));
-    this._setToken('calls', spend.calls);
+    await this._remember('spend_today', spend);
+    await this._setToken('spend', Number(spend.usd.toFixed(6)));
+    await this._setToken('calls', spend.calls);
 
     return spend;
   }
@@ -487,7 +513,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       throw new Error(`${result.model} gaf een leeg antwoord.`);
     }
 
-    this._recordSpend(result.usd, kind);
+    await this._recordSpend(result.usd, kind);
 
     if (thread) {
       this._saveThread(history.key, [
@@ -541,15 +567,6 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       default:
         return 'Answer clearly and concisely, in the language of the question.';
     }
-  }
-
-  /** An optional instruction becomes a system message; empty means none. */
-  _messages(prompt, system) {
-    const messages = [];
-    const instruction = String(system || '').trim();
-    if (instruction) messages.push({ role: 'system', content: instruction });
-    messages.push({ role: 'user', content: prompt });
-    return messages;
   }
 
   /** Tell a Flow that a call failed, so it can warn instead of staying silent. */
@@ -616,7 +633,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
 
       const image = await this._registerImage(result);
       const url = result.url || '';
-      this._recordSpend(result.usd, 'image');
+      await this._recordSpend(result.usd, 'image');
 
       await this._remember('last_image', {
         prompt,
@@ -699,7 +716,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       });
 
       const totalTokens = (result.usage && result.usage.total_tokens) || 0;
-      this._recordSpend(result.usd, 'vision');
+      await this._recordSpend(result.usd, 'vision');
 
       this._fire('ai_answered', {
         prompt: question,
@@ -839,7 +856,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         return false;
       }
 
-      this._setToken('yes_no', verdict);
+      await this._setToken('yes_no', verdict);
       return verdict;
     });
   }
@@ -858,14 +875,14 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       const spend = this._spend();
       const below = spend.usd < limit;
 
-      this._setToken('spend', Number(spend.usd.toFixed(6)));
-      this._setToken('calls', spend.calls);
+      await this._setToken('spend', Number(spend.usd.toFixed(6)));
+      await this._setToken('calls', spend.calls);
 
       // The trigger fires once per day, when the limit is first crossed, so a
       // Flow can warn without needing to poll.
       if (!below && spend.warnedFor !== spend.date) {
         spend.warnedFor = spend.date;
-        this._remember('spend_today', spend);
+        await this._remember('spend_today', spend);
         this._fire('spend_limit_reached', {
           usd: Number(spend.usd.toFixed(6)),
           limit,
@@ -908,7 +925,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         throw err;
       }
 
-      this._setToken('number', value);
+      await this._setToken('number', value);
 
       return {
         value,
@@ -954,7 +971,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         throw err;
       }
 
-      this._setToken('choice', chosen);
+      await this._setToken('choice', chosen);
 
       return {
         choice: chosen,
@@ -997,7 +1014,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       const picked = field ? readPath(data, field) : data;
       const text = typeof picked === 'string' ? picked : JSON.stringify(picked);
 
-      this._setToken('json', JSON.stringify(data));
+      await this._setToken('json', JSON.stringify(data));
 
       return {
         value: picked === undefined || picked === null ? '' : text,
@@ -1033,7 +1050,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       });
 
       const turns = this._thread(thread).turns.length;
-      this._setToken('thread_turns', turns);
+      await this._setToken('thread_turns', turns);
 
       return {
         answer: outcome.answer,
@@ -1048,7 +1065,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
     clear.registerRunListener(async (args) => {
       const thread = String(args.thread || 'default').trim() || 'default';
       this._clearThread(thread);
-      this._setToken('thread_turns', 0);
+      await this._setToken('thread_turns', 0);
       return { thread, ok: true };
     });
   }
@@ -1084,7 +1101,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         throw err;
       }
 
-      this._recordSpend(result.usd, 'tts');
+      await this._recordSpend(result.usd, 'tts');
       await this._remember('last_audio', {
         text,
         url: result.url,
@@ -1145,7 +1162,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         throw err;
       }
 
-      this._recordSpend(result.usd, 'stt');
+      await this._recordSpend(result.usd, 'stt');
 
       const answer = result.text.trim();
       this._fire('transcript_ready', {
@@ -1179,6 +1196,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         || this._client.pickModel('ocr', this.homey.settings.get('default_ocr_model')).model;
 
       let imageUrl = null;
+      let documentUrl = null;
       if (args.droptoken) {
         try {
           imageUrl = await imageToDataUrl(args.droptoken);
@@ -1187,19 +1205,22 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
           throw err;
         }
       } else {
-        imageUrl = String(args.url || '').trim();
-        if (!/^https?:\/\//i.test(imageUrl)) throw new Error('Geen afbeelding: sleep een afbeeldingstag of geef een URL.');
+        const url = String(args.url || '').trim();
+        if (!/^https?:\/\//i.test(url)) throw new Error('Geen afbeelding: sleep een afbeeldingstag of geef een URL.');
+        const isImage = /\.(png|jpe?g|webp|gif|bmp)(\?|$)/i.test(url);
+        if (isImage) imageUrl = url;
+        else documentUrl = url;
       }
 
       let result;
       try {
-        result = await this._client.readText({ model, imageUrl });
+        result = await this._client.readText({ model, imageUrl, documentUrl });
       } catch (err) {
         this._reportFailure('read_image_text', 'image', model, err);
         throw err;
       }
 
-      this._recordSpend(result.usd, 'ocr');
+      await this._recordSpend(result.usd, 'ocr');
 
       this._fire('image_text_ready', {
         text: result.text,
@@ -1250,7 +1271,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
         throw err;
       }
 
-      this._recordSpend(result.usd, 'video');
+      await this._recordSpend(result.usd, 'video');
       await this._remember('last_video', {
         prompt,
         url: result.url,
@@ -1308,7 +1329,7 @@ module.exports = class AimlApiToolkitApp extends Homey.App {
       }
 
       const score = cosineSimilarity(result.vectors[0], result.vectors[1]);
-      this._recordSpend(result.usd, 'embedding');
+      await this._recordSpend(result.usd, 'embedding');
       await this._setToken('similarity', Number(score.toFixed(4)));
 
       return {
@@ -1416,6 +1437,8 @@ function parseNumber(text) {
   // "1.234,50" and "1,234.50" both mean one thousand two hundred something.
   if (/,\d{1,2}$/.test(value) && /\.\d{3}/.test(value)) value = value.replace(/\./g, '').replace(',', '.');
   else if (/\.\d{1,2}$/.test(value) && /,\d{3}/.test(value)) value = value.replace(/,/g, '');
+  else if (/^-?\d{1,3}(?:\.\d{3}){2,}$/.test(value)) value = value.replace(/\./g, '');
+  else if (/^-?\d{1,3}(?:,\d{3}){2,}$/.test(value)) value = value.replace(/,/g, '');
   else value = value.replace(',', '.');
 
   const number = Number(value);
@@ -1480,8 +1503,9 @@ function parseYesNo(text) {
   const value = String(text || '').toLowerCase().replace(/[^a-zà-ÿ ]/g, ' ').trim();
   if (!value) return null;
 
-  if (/^(yes|ja|yep|yeah|sure|true|waar|ja hoor|zeker|natuurlijk)\b/.test(value)) return true;
+  // Negative check runs first so "zeker niet" is never swallowed by "zeker".
   if (/^(no|nee|nope|false|onwaar|neen|zeker niet)\b/.test(value)) return false;
+  if (/^(yes|ja|yep|yeah|sure|true|waar|ja hoor|zeker|natuurlijk)\b/.test(value)) return true;
 
   // "no, because …" and "yes, it will rain" start with the verdict already;
   // anything else is too ambiguous to branch on.
@@ -1506,3 +1530,11 @@ function cosineSimilarity(a, b) {
   if (normA === 0 || normB === 0) return 0;
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
+
+module.exports._parsers = {
+  parseNumber,
+  parseYesNo,
+  matchOption,
+  parseJsonLoose,
+  readPath,
+};

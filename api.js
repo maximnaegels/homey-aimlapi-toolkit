@@ -11,18 +11,6 @@ const {
   FAMILIES,
 } = require('./lib/aimlapi');
 
-/** Which settings key holds the pinned model for each family. */
-const SETTING_BY_KIND = {
-  chat: 'default_model',
-  vision: 'vision_model',
-  image: 'default_image_model',
-  video: 'default_video_model',
-  tts: 'default_tts_model',
-  stt: 'default_stt_model',
-  ocr: 'default_ocr_model',
-  embedding: 'default_embedding_model',
-};
-
 module.exports = {
 
   async status({ homey }) {
@@ -166,6 +154,18 @@ module.exports = {
       messages: [{ role: 'user', content: prompt }],
     });
 
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'chat');
+    }
+    if (result.text && homey.settings && typeof homey.settings.set === 'function') {
+      homey.settings.set('last_answer', {
+        prompt,
+        answer: result.text.trim(),
+        model: result.model,
+        at: new Date().toISOString(),
+      });
+    }
+
     return {
       text: result.text,
       model: result.model,
@@ -185,6 +185,19 @@ module.exports = {
       prompt,
       aspectRatio: (body && body.aspect_ratio) || '1:1',
     });
+
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'image');
+    }
+    if (result.url && homey.settings && typeof homey.settings.set === 'function') {
+      homey.settings.set('last_image', {
+        prompt,
+        url: result.url,
+        model: result.model,
+        usd: result.usd,
+        at: new Date().toISOString(),
+      });
+    }
 
     return {
       url: result.url || null,
@@ -213,6 +226,10 @@ module.exports = {
       speed: body && typeof body.speed === 'number' ? body.speed : undefined,
     });
 
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'tts');
+    }
+
     return {
       url: result.url,
       model: result.model,
@@ -232,6 +249,10 @@ module.exports = {
       language: (body && body.language) || undefined,
       timeoutMs: 180000,
     });
+
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'stt');
+    }
 
     return {
       text: result.text,
@@ -253,6 +274,10 @@ module.exports = {
       documentUrl: isImage ? undefined : url,
     });
 
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'ocr');
+    }
+
     return {
       text: result.text,
       pages: result.pages,
@@ -270,6 +295,10 @@ module.exports = {
       model: (body && body.model) || undefined,
       input: [a, b],
     });
+
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'embedding');
+    }
 
     const similarity = result.vectors.length >= 2
       ? cosineSimilarity(result.vectors[0], result.vectors[1])
@@ -294,6 +323,10 @@ module.exports = {
       aspectRatio: (body && body.aspect_ratio) || undefined,
       timeoutMs: 9 * 60 * 1000,
     });
+
+    if (typeof homey.app._recordSpend === 'function') {
+      await homey.app._recordSpend(result.usd, 'video');
+    }
 
     return {
       url: result.url,

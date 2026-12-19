@@ -47,13 +47,13 @@ function harness(snapshot = {}) {
       statusSnapshot: () => ({ ...state }),
       resetSpendToday: async () => { reset += 1; },
     },
+    flow: {
+      getDeviceTriggerCard: () => ({
+        trigger: async (dev, tokens, state2) => { fired.push({ tokens, state: state2 }); },
+      }),
+    },
     setInterval: () => 1,
     clearInterval: () => {},
-  };
-  device.driver = {
-    getDeviceTriggerCard: () => ({
-      trigger: async (dev, tokens, state2) => { fired.push({ tokens, state: state2 }); },
-    }),
   };
   device.setCapabilityValue = async (capability, value) => { store[capability] = value; };
   device.getCapabilityValue = (capability) => store[capability];
@@ -159,4 +159,66 @@ test('device: the reset button clears the day and repaints the tile', async () =
   assert.strictEqual(h.resetCount(), 1);
   assert.strictEqual(h.store.aimlapi_spend_today, 0);
   assert.strictEqual(h.store.aimlapi_calls_today, 0);
+});
+
+test('device: onUninit clears the sync interval', async () => {
+  const h = harness();
+  let cleared = null;
+  h.device.homey.setInterval = () => 42;
+  h.device.homey.clearInterval = (id) => { cleared = id; };
+
+  await h.device.onInit();
+  await h.device.onUninit();
+
+  assert.strictEqual(cleared, 42);
+});
+
+test('driver: onPair omits empty capabilities and avoids duplicate ids', async () => {
+  const DriverClass = require('../drivers/aimlapi-status/driver');
+  const driver = Object.create(DriverClass.prototype);
+  driver.homey = {
+    __: () => 'AIMLAPI-status',
+    manifest: { version: '2.1.2' },
+  };
+  // Simulate first tile deleted while status-2 still exists.
+  driver.getDevices = () => [{ getData: () => ({ id: 'status-2' }) }];
+
+  let handler = null;
+  await driver.onPair({ setHandler: (name, fn) => { if (name === 'list_devices') handler = fn; } });
+
+  const first = await handler();
+  assert.strictEqual(first.length, 1);
+  assert.strictEqual(first[0].data.id, 'status');
+  assert.strictEqual('capabilities' in first[0], false, 'capabilities must not override driver.compose.json');
+
+  driver.getDevices = () => [
+    { getData: () => ({ id: 'status' }) },
+    { getData: () => ({ id: 'status-2' }) },
+  ];
+  const third = await handler();
+  assert.strictEqual(third[0].data.id, 'status-3');
+});
+
+test('app: statusSnapshot unwraps last_answer objects and parsers handle edge cases', () => {
+  const AppClass = require('../app');
+  const app = Object.create(AppClass.prototype);
+  app._client = { isConfigured: true };
+  const settings = {
+    spend_limit: 5,
+    last_answer: { prompt: 'hi', answer: 'Hallo wereld', model: 'openai/gpt-4o-mini', at: '2026-01-01T00:00:00Z' },
+  };
+  app.homey = {
+    settings: { get: (k) => settings[k] },
+    clock: { getTimezone: () => 'Europe/Brussels' },
+  };
+
+  const snap = app.statusSnapshot();
+  assert.strictEqual(snap.lastAnswer, 'Hallo wereld');
+
+  const { parseYesNo, parseNumber } = AppClass._parsers;
+  assert.strictEqual(parseYesNo('zeker niet'), false);
+  assert.strictEqual(parseYesNo('zeker'), true);
+  assert.strictEqual(parseNumber('1.234.567'), 1234567);
+  assert.strictEqual(parseNumber('1,234,567'), 1234567);
+  assert.strictEqual(parseNumber('€ 1.234,50'), 1234.5);
 });

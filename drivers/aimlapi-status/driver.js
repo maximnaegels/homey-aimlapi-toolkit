@@ -23,16 +23,23 @@ module.exports = class AimlApiStatusDriver extends Homey.Driver {
   async onPair(session) {
     session.setHandler('list_devices', async () => {
       const existing = this.getDevices();
+      const usedIds = new Set(existing.map((d) => d.getData && d.getData().id).filter(Boolean));
       const base = this.homey.__('pair.device_name');
+
+      let id = 'status';
+      let index = 1;
+      while (usedIds.has(id)) {
+        index += 1;
+        id = `status-${index}`;
+      }
 
       // A second tile is allowed, it just gets its own name and data id so the
       // user can put one on a dashboard and keep the other out of sight.
       return [
         {
-          name: existing.length ? `${base} ${existing.length + 1}` : `${base} ${this.homey.manifest.version}`,
-          data: { id: existing.length ? `status-${existing.length + 1}` : 'status' },
+          name: index > 1 ? `${base} ${index}` : `${base} ${this.homey.manifest.version}`,
+          data: { id },
           settings: {},
-          capabilities: [],
         },
       ];
     });
