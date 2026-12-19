@@ -371,6 +371,8 @@ test('manifest: trigger tokens match what app.js fires', () => {
   }
 
   for (const trigger of app.flow.triggers) {
+    const isDeviceTrigger = (trigger.args || []).some((arg) => arg.type === 'device');
+    if (isDeviceTrigger) continue;
     const declared = new Set((trigger.tokens || []).map((t) => t.name));
     const sent = fired[trigger.id];
     assert.ok(sent, `trigger "${trigger.id}" is never fired from app.js`);
@@ -407,17 +409,21 @@ test('global tokens: names set in app.js exist in createToken()', () => {
 test('manifest: flow cards, api routes and images line up with the code', () => {
   const app = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
   const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const driverJs = fs.readFileSync(path.join(ROOT, 'drivers', 'aimlapi-status', 'driver.js'), 'utf8');
+  const deviceJs = fs.readFileSync(path.join(ROOT, 'drivers', 'aimlapi-status', 'device.js'), 'utf8');
   const apiJs = fs.readFileSync(path.join(ROOT, 'api.js'), 'utf8');
 
-  const flowCards = [
-    ...app.flow.triggers.map((c) => c.id),
-    ...app.flow.conditions.map((c) => c.id),
-    ...app.flow.actions.map((c) => c.id),
+  const allCards = [
+    ...app.flow.triggers,
+    ...app.flow.conditions,
+    ...app.flow.actions,
   ];
 
-  for (const id of flowCards) {
-    const pattern = new RegExp(`['"]${id}['"]`);
-    assert.ok(pattern.test(appJs), `flow card "${id}" is not used in app.js`);
+  for (const card of allCards) {
+    const pattern = new RegExp(`['"]${card.id}['"]`);
+    const isDeviceCard = (card.args || []).some((arg) => arg.type === 'device');
+    const source = isDeviceCard ? `${driverJs}\n${deviceJs}` : appJs;
+    assert.ok(pattern.test(source), `flow card "${card.id}" is not used in ${isDeviceCard ? 'driver/device' : 'app.js'}`);
   }
 
   for (const [name, route] of Object.entries(app.api)) {
@@ -1495,10 +1501,12 @@ test('manifest: the status driver is complete and wired to the app', () => {
   const values = compose.capabilitiesOptions.aimlapi_budget.values.map((v) => v.id);
   assert.deepStrictEqual(values, ['off', 'ok', 'near', 'over']);
 
-  // The same value set must exist on the device trigger.
+  // The same value set must exist on the device trigger in both compose and manifest.
   const trigger = flowCompose.triggers.find((t) => t.id === 'aimlapi_budget_changed');
   assert.ok(trigger, 'missing aimlapi_budget_changed trigger');
   assert.deepStrictEqual(trigger.args[0].values.map((v) => v.id), values);
+  const manifestTrigger = app.flow.triggers.find((t) => t.id === 'aimlapi_budget_changed');
+  assert.ok(manifestTrigger, 'aimlapi_budget_changed missing from app.json');
   assert.ok(driverJs.includes('aimlapi_budget_changed'), 'budget trigger is never registered');
 
   for (const size of ['small', 'large']) {
@@ -1506,7 +1514,9 @@ test('manifest: the status driver is complete and wired to the app', () => {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing driver image ${rel}`);
   }
 
-  assert.ok(fs.existsSync(path.join(dir, 'pair', 'add.html')), 'missing pair view');
+  const pairHtmlPath = path.join(dir, 'pair', 'add.html');
+  assert.ok(fs.existsSync(pairHtmlPath), 'missing pair view');
+  assert.ok(fs.readFileSync(pairHtmlPath, 'utf8').includes('Homey.createDevice'), 'pair view never calls Homey.createDevice');
   assert.strictEqual(compose.pair[0].id, 'add');
 
   // The pair handler returns devices, and the app can find the driver back.

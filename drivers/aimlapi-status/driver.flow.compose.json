@@ -6,6 +6,10 @@
         "en": "Budget state changed",
         "nl": "Budgetstatus gewijzigd"
       },
+      "titleFormatted": {
+        "en": "Budget state changed to [[state]]",
+        "nl": "Budgetstatus gewijzigd naar [[state]]"
+      },
       "hint": {
         "en": "Fires when today's spending enters or leaves a budget zone. Set the daily limit in the app settings.",
         "nl": "Vuur wanneer het verbruik van vandaag in of uit een budgetzone gaat. Stel de daglimiet in bij de app-instellingen."

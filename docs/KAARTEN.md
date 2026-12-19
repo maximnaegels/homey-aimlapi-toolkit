@@ -53,6 +53,9 @@ Vuurt na **"Genereer een video"** met `Vraag`, `URL`, `Model`, `Kost`. Video's d
 ### AI-budgetlimiet bereikt
 Vuurt één keer per dag, de eerste keer dat de conditie **"AI-kost vandaag blijft onder de limiet"** ziet dat je erboven zit. Tags: `Verbruik`, `Limiet`, `Oproepen`.
 
+### Budgetstatus gewijzigd
+Apparaattrigger op de statustegel **AIMLAPI-status**. Vuurt wanneer het verbruik van vandaag in of uit een budgetzone gaat (`Geen limiet ingesteld`, `Binnen budget`, `Bijna aan de limiet`, `Over de limiet`). Stel de daglimiet in bij de app-instellingen.
+
 ---
 
 ## Condities

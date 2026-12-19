@@ -88,8 +88,7 @@
       "title": {
         "en": "Last answer",
         "nl": "Laatste antwoord"
-      },
-      "insights": true
+      }
     },
     "button.reset": {
       "title": {

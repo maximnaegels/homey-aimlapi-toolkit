@@ -27,11 +27,15 @@ module.exports = class AimlApiStatusDevice extends Homey.Device {
     this.log(`AIMLAPI status device ready (${this.getName()})`);
   }
 
-  async onDeleted() {
+  async onUninit() {
     if (this._timer) {
       this.homey.clearInterval(this._timer);
       this._timer = null;
     }
+  }
+
+  async onDeleted() {
+    await this.onUninit();
   }
 
   /**
@@ -54,7 +58,7 @@ module.exports = class AimlApiStatusDevice extends Homey.Device {
 
       // undefined means "never synced yet": the first paint is not a change.
       if (previous !== null) {
-        this.driver
+        this.homey.flow
           .getDeviceTriggerCard('aimlapi_budget_changed')
           .trigger(this, { state: budget }, { state: budget })
           .catch((err) => this.error(`budget trigger failed: ${err.message}`));

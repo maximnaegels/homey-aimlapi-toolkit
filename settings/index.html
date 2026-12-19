@@ -53,7 +53,7 @@
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
     label:first-of-type { margin-top: 0; }
     .hint { color: var(--muted); font-weight: 400; font-size: 12.5px; margin-top: 5px; }
-    input[type=text], input[type=password], textarea {
+    input[type=text], input[type=password], input[type=number], textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -792,8 +792,8 @@
         if (custom && custom.indexOf(' ') === -1) {
           const field = $('custom_kind').value || 'default_model';
           chosen[field] = custom;
-          const kind = field === 'default_image_model' ? 'image' : field === 'vision_model' ? 'vision' : 'chat';
-          renderList(kind);
+          const match = MODEL_KINDS.find(function (entry) { return entry.field === field; });
+          renderList(match ? match.kind : 'chat');
           updateNow();
         }
 

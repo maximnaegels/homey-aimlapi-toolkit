@@ -83,11 +83,17 @@
 
       Homey.ready();
 
+      var pendingDevice = null;
+
       Homey.emit('list_devices')
         .then(function (devices) {
           if (!devices || !devices.length) {
+            document.getElementById('note').textContent = t.failed;
+            return;
+          }
+          pendingDevice = devices[0];
+          if (pendingDevice.data && pendingDevice.data.id !== 'status') {
             document.getElementById('note').textContent = t.exists;
-            button.textContent = t.add + ' (2)';
           }
           button.disabled = false;
         })
@@ -96,8 +102,16 @@
         });
 
       button.addEventListener('click', function () {
+        if (!pendingDevice) return;
         button.disabled = true;
-        Homey.done();
+        Homey.createDevice(pendingDevice)
+          .then(function () {
+            Homey.done();
+          })
+          .catch(function () {
+            document.getElementById('note').textContent = t.failed;
+            button.disabled = false;
+          });
       });
     }
   </script>
