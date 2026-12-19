@@ -1,5 +1,14 @@
 {
   "pair": {
-    "device_name": "AIMLAPI status"
+    "device_name": "AIMLAPI status",
+    "title": "AIMLAPI status",
+    "intro": "Adding this tile gives you a live view of the app: is the key set, what did today cost, how many calls ran and where you stand against the budget.",
+    "li1": "Today's spending and call count",
+    "li2": "A budget state you can alert on",
+    "li3": "The last answer, straight on the tile",
+    "note": "Everything is read-only — the app does the work, this only shows it.",
+    "add": "Add",
+    "exists": "This app already has a status tile. Adding another one gives you a second tile too.",
+    "failed": "Could not read the app state."
   }
 }

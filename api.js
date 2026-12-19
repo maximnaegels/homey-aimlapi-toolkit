@@ -149,7 +149,7 @@ module.exports = {
     if (!prompt) throw new Error('Prompt is empty.');
 
     const result = await homey.app.client.chat({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_model')) || undefined,
       kind: 'chat',
       messages: [{ role: 'user', content: prompt }],
     });
@@ -157,13 +157,20 @@ module.exports = {
     if (typeof homey.app._recordSpend === 'function') {
       await homey.app._recordSpend(result.usd, 'chat');
     }
-    if (result.text && homey.settings && typeof homey.settings.set === 'function') {
-      homey.settings.set('last_answer', {
-        prompt,
-        answer: result.text.trim(),
-        model: result.model,
-        at: new Date().toISOString(),
-      });
+    if (result.text) {
+      const answer = result.text.trim();
+      if (homey.settings && typeof homey.settings.set === 'function') {
+        homey.settings.set('last_answer', {
+          prompt,
+          answer,
+          model: result.model,
+          at: new Date().toISOString(),
+        });
+      }
+      if (typeof homey.app._setToken === 'function') {
+        await homey.app._setToken('answer', answer);
+        await homey.app._setToken('model', result.model);
+      }
     }
 
     return {
@@ -181,7 +188,7 @@ module.exports = {
     if (!prompt) throw new Error('Prompt is empty.');
 
     const result = await homey.app.client.generateImage({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_image_model')) || undefined,
       prompt,
       aspectRatio: (body && body.aspect_ratio) || '1:1',
     });
@@ -197,6 +204,17 @@ module.exports = {
         usd: result.usd,
         at: new Date().toISOString(),
       });
+    }
+    if (typeof homey.app._setToken === 'function') {
+      if (result.url) await homey.app._setToken('imageUrl', result.url);
+      if ((result.url || result.b64) && typeof homey.app._registerImage === 'function') {
+        try {
+          const img = await homey.app._registerImage(result);
+          await homey.app._setToken('image', img);
+        } catch {
+          // Keep returning the URL to the settings page even if image token registration fails.
+        }
+      }
     }
 
     return {
@@ -220,7 +238,7 @@ module.exports = {
     if (!text) throw new Error('Text is empty.');
 
     const result = await homey.app.client.speak({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_tts_model')) || undefined,
       text,
       voice: (body && body.voice) || undefined,
       speed: body && typeof body.speed === 'number' ? body.speed : undefined,
@@ -228,6 +246,19 @@ module.exports = {
 
     if (typeof homey.app._recordSpend === 'function') {
       await homey.app._recordSpend(result.usd, 'tts');
+    }
+    if (result.url) {
+      if (homey.settings && typeof homey.settings.set === 'function') {
+        homey.settings.set('last_audio', {
+          text,
+          url: result.url,
+          model: result.model,
+          at: new Date().toISOString(),
+        });
+      }
+      if (typeof homey.app._setToken === 'function') {
+        await homey.app._setToken('audio_url', result.url);
+      }
     }
 
     return {
@@ -244,7 +275,7 @@ module.exports = {
     if (!url) throw new Error('Audio URL is empty.');
 
     const result = await homey.app.client.transcribe({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_stt_model')) || undefined,
       url,
       language: (body && body.language) || undefined,
       timeoutMs: 180000,
@@ -253,11 +284,15 @@ module.exports = {
     if (typeof homey.app._recordSpend === 'function') {
       await homey.app._recordSpend(result.usd, 'stt');
     }
+    if (result.text && typeof homey.app._setToken === 'function') {
+      await homey.app._setToken('transcript', result.text.trim());
+    }
 
     return {
       text: result.text,
       language: result.language,
       model: result.model,
+      substitutedFrom: result.substitutedFrom || null,
       usd: result.usd,
       elapsedMs: result.elapsedMs,
     };
@@ -269,7 +304,7 @@ module.exports = {
 
     const isImage = /\.(png|jpe?g|webp|gif|bmp)(\?|$)/i.test(url);
     const result = await homey.app.client.readText({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_ocr_model')) || undefined,
       imageUrl: isImage ? url : undefined,
       documentUrl: isImage ? undefined : url,
     });
@@ -277,11 +312,15 @@ module.exports = {
     if (typeof homey.app._recordSpend === 'function') {
       await homey.app._recordSpend(result.usd, 'ocr');
     }
+    if (result.text && typeof homey.app._setToken === 'function') {
+      await homey.app._setToken('image_text', result.text);
+    }
 
     return {
       text: result.text,
       pages: result.pages,
       model: result.model,
+      substitutedFrom: result.substitutedFrom || null,
       usd: result.usd,
     };
   },
@@ -292,7 +331,7 @@ module.exports = {
     if (!a || !b) throw new Error('Two texts are needed.');
 
     const result = await homey.app.client.embed({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_embedding_model')) || undefined,
       input: [a, b],
     });
 
@@ -304,8 +343,13 @@ module.exports = {
       ? cosineSimilarity(result.vectors[0], result.vectors[1])
       : null;
 
+    if (similarity !== null && typeof homey.app._setToken === 'function') {
+      await homey.app._setToken('similarity', Number(similarity.toFixed(4)));
+    }
+
     return {
       model: result.model,
+      substitutedFrom: result.substitutedFrom || null,
       dimensions: result.dimensions,
       similarity: similarity === null ? null : Number(similarity.toFixed(4)),
       usd: result.usd,
@@ -317,7 +361,7 @@ module.exports = {
     if (!prompt) throw new Error('Prompt is empty.');
 
     const result = await homey.app.client.generateVideo({
-      model: (body && body.model) || undefined,
+      model: (body && body.model) || (homey.settings && homey.settings.get('default_video_model')) || undefined,
       prompt,
       duration: body && body.duration ? Number(body.duration) : undefined,
       aspectRatio: (body && body.aspect_ratio) || undefined,
@@ -327,10 +371,24 @@ module.exports = {
     if (typeof homey.app._recordSpend === 'function') {
       await homey.app._recordSpend(result.usd, 'video');
     }
+    if (result.url) {
+      if (homey.settings && typeof homey.settings.set === 'function') {
+        homey.settings.set('last_video', {
+          prompt,
+          url: result.url,
+          model: result.model,
+          at: new Date().toISOString(),
+        });
+      }
+      if (typeof homey.app._setToken === 'function') {
+        await homey.app._setToken('video_url', result.url);
+      }
+    }
 
     return {
       url: result.url,
       model: result.model,
+      substitutedFrom: result.substitutedFrom || null,
       usd: result.usd,
       elapsedMs: result.elapsedMs,
     };

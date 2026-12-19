@@ -222,3 +222,81 @@ test('app: statusSnapshot unwraps last_answer objects and parsers handle edge ca
   assert.strictEqual(parseNumber('1,234,567'), 1234567);
   assert.strictEqual(parseNumber('€ 1.234,50'), 1234.5);
 });
+
+test('pair view: initializes when global Homey is injected without calling onHomeyReady and creates device', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'drivers', 'aimlapi-status', 'pair', 'add.html'), 'utf8');
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'add.html script block missing');
+
+  const elements = {};
+  for (const id of ['title', 'intro', 'li1', 'li2', 'li3', 'note', 'add']) {
+    elements[id] = {
+      id,
+      textContent: '',
+      disabled: id === 'add',
+      listeners: {},
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+    };
+  }
+
+  let createdDevice = null;
+  let doneCalled = false;
+  const fakeHomey = {
+    __: (key) => (key === 'pair.title' ? 'AIMLAPI-status' : key),
+    setTitle: () => {},
+    emit: async (event) => {
+      assert.strictEqual(event, 'list_devices');
+      return [{ name: 'AIMLAPI-status 2.1.2', data: { id: 'status' }, settings: {} }];
+    },
+    createDevice: async (dev) => { createdDevice = dev; },
+    done: () => { doneCalled = true; },
+  };
+
+  // Note: no Homey.ready() or Homey.getLanguage(), and onHomeyReady is NOT called by the host.
+  const fn = new Function('window', 'document', 'navigator', 'Homey', scriptMatch[1]);
+  fn({}, { getElementById: (id) => elements[id] }, { language: 'nl-BE' }, fakeHomey);
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.strictEqual(elements.title.textContent, 'AIMLAPI-status');
+  assert.strictEqual(elements.add.disabled, false, 'Add button should be enabled after list_devices resolves');
+
+  elements.add.listeners.click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepStrictEqual(createdDevice, { name: 'AIMLAPI-status 2.1.2', data: { id: 'status' }, settings: {} });
+  assert.strictEqual(doneCalled, true);
+});
+
+test('api: settings test endpoints record spend, use saved model defaults, and sync global tokens', async () => {
+  const api = require('../api');
+  const tokens = {};
+  const settings = { default_model: 'google/gemini-2.5-flash' };
+  const spendLog = [];
+  let askedModel = null;
+
+  const homey = {
+    settings: {
+      get: (k) => settings[k],
+      set: (k, v) => { settings[k] = v; },
+    },
+    app: {
+      client: {
+        chat: async ({ model }) => {
+          askedModel = model;
+          return { text: ' Test antwoord ', model: model || 'openai/gpt-4o-mini', usd: 0.0012, usage: { total_tokens: 10 } };
+        },
+      },
+      _recordSpend: async (usd, kind) => { spendLog.push({ usd, kind }); },
+      _setToken: async (name, value) => { tokens[name] = value; },
+    },
+  };
+
+  const res = await api.chat({ homey, body: { prompt: 'Hallo?' } });
+  assert.strictEqual(askedModel, 'google/gemini-2.5-flash');
+  assert.strictEqual(res.text, ' Test antwoord ');
+  assert.deepStrictEqual(spendLog, [{ usd: 0.0012, kind: 'chat' }]);
+  assert.strictEqual(settings.last_answer.answer, 'Test antwoord');
+  assert.strictEqual(tokens.answer, 'Test antwoord');
+  assert.strictEqual(tokens.model, 'google/gemini-2.5-flash');
+});
