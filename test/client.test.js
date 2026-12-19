@@ -1194,6 +1194,7 @@ test('tts: a retired voice model is swapped for a live one', async () => {
   try {
     const result = await client.speak({ text: 'Hallo', model: 'openai/tts-1-hd' });
     assert.strictEqual(result.url, 'https://cdn.example/ok.mp3');
+    assert.strictEqual(result.substitutedFrom, 'openai/tts-1-hd');
     assert.strictEqual(calls.length, 2);
     assert.notStrictEqual(calls[1].body.model, 'openai/tts-1-hd');
   } finally {

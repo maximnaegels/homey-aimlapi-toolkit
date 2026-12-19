@@ -1,5 +1,14 @@
 {
   "pair": {
-    "device_name": "AIMLAPI-status"
+    "device_name": "AIMLAPI-status",
+    "title": "AIMLAPI-status",
+    "intro": "Met deze tegel zie je live wat de app doet: is de sleutel gezet, wat kostte vandaag, hoeveel oproepen liepen er en waar sta je tegenover het budget.",
+    "li1": "Verbruik en aantal oproepen van vandaag",
+    "li2": "Een budgetstatus waarop je kunt alarmeren",
+    "li3": "Het laatste antwoord, meteen op de tegel",
+    "note": "Alles is alleen-lezen — de app doet het werk, deze tegel toont het.",
+    "add": "Toevoegen",
+    "exists": "Deze app heeft al een statustegel. Nog een toevoegen geeft je een tweede tegel erbij.",
+    "failed": "Kon de app-status niet lezen."
   }
 }

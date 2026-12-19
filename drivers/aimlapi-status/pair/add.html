@@ -67,52 +67,87 @@
       }
     };
 
-    function onHomeyReady(Homey) {
-      var lang = (Homey.getLanguage && Homey.getLanguage()) || 'en';
-      var t = L[lang] || L.en;
+    function initPair(Homey) {
+      if (window.__aimlapiPairInitDone) return;
+      window.__aimlapiPairInitDone = true;
 
-      document.getElementById('title').textContent = t.title;
-      document.getElementById('intro').textContent = t.intro;
-      document.getElementById('li1').textContent = t.li1;
-      document.getElementById('li2').textContent = t.li2;
-      document.getElementById('li3').textContent = t.li3;
-      document.getElementById('note').textContent = t.note;
+      var lang = 'en';
+      if (typeof Homey.getLanguage === 'function') {
+        lang = Homey.getLanguage() || 'en';
+      } else if (typeof navigator !== 'undefined' && navigator.language && /^nl/i.test(navigator.language)) {
+        lang = 'nl';
+      }
+      var fallback = L[lang] || L.en;
+      function tr(key) {
+        if (typeof Homey.__ === 'function') {
+          var val = Homey.__('pair.' + key);
+          if (val && val !== 'pair.' + key) return val;
+        }
+        return fallback[key];
+      }
+
+      if (typeof Homey.setTitle === 'function') {
+        Homey.setTitle(tr('title'));
+      }
+
+      document.getElementById('title').textContent = tr('title');
+      document.getElementById('intro').textContent = tr('intro');
+      document.getElementById('li1').textContent = tr('li1');
+      document.getElementById('li2').textContent = tr('li2');
+      document.getElementById('li3').textContent = tr('li3');
+      document.getElementById('note').textContent = tr('note');
 
       var button = document.getElementById('add');
-      button.textContent = t.add;
+      button.textContent = tr('add');
 
-      Homey.ready();
+      if (typeof Homey.ready === 'function') {
+        Homey.ready();
+      }
 
       var pendingDevice = null;
 
       Homey.emit('list_devices')
         .then(function (devices) {
           if (!devices || !devices.length) {
-            document.getElementById('note').textContent = t.failed;
+            document.getElementById('note').textContent = tr('failed');
             return;
           }
           pendingDevice = devices[0];
           if (pendingDevice.data && pendingDevice.data.id !== 'status') {
-            document.getElementById('note').textContent = t.exists;
+            document.getElementById('note').textContent = tr('exists');
           }
           button.disabled = false;
         })
         .catch(function () {
-          document.getElementById('note').textContent = t.failed;
+          document.getElementById('note').textContent = tr('failed');
         });
 
       button.addEventListener('click', function () {
         if (!pendingDevice) return;
         button.disabled = true;
+        if (typeof Homey.showLoadingOverlay === 'function') {
+          Homey.showLoadingOverlay();
+        }
         Homey.createDevice(pendingDevice)
           .then(function () {
             Homey.done();
           })
-          .catch(function () {
-            document.getElementById('note').textContent = t.failed;
+          .catch(function (err) {
+            if (typeof Homey.hideLoadingOverlay === 'function') {
+              Homey.hideLoadingOverlay();
+            }
+            document.getElementById('note').textContent = (err && err.message) || tr('failed');
             button.disabled = false;
           });
       });
+    }
+
+    if (typeof Homey !== 'undefined') {
+      initPair(Homey);
+    }
+
+    function onHomeyReady(Homey) {
+      initPair(Homey);
     }
   </script>
 </body>
