@@ -18,5 +18,9 @@
   "2.1.2": {
     "en": "Full documentation: every Flow card with its fields, tags and an example, the settings and budget explained, and a troubleshooting page. No behaviour changes.",
     "nl": "Volledige documentatie: elke Flow-kaart met velden, tags en een voorbeeld, de instellingen en het budget uitgelegd, en een pagina met oplossingen. Geen gedragswijziging."
+  },
+  "2.1.3": {
+    "en": "Fixes for the status tile and pairing: the tile shows up and updates reliably, the budget trigger, conversation counter, parser and pairing view are more robust, and settings, token sync and images fall back cleanly. Condition cards now show the correct negated form (does not match, says no, is not below).",
+    "nl": "Fixes voor de statustegel en het paren: de tegel verschijnt en werkt betrouwbaar, de budgettrigger, gespreksteller, parser en het paarvenster zijn robuuster, en instellingen, tokensync en afbeeldingen vallen netjes terug. Conditiekaarten tonen nu ook de juiste ontkende vorm (komt niet overeen, zegt nee, blijft niet onder)."
   }
 }
