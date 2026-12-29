@@ -2,7 +2,7 @@
 
 One AI key, every model. This Homey app puts chat, image generation and image understanding straight into your Flows, using your own [AI/ML API](https://aimlapi.com) account.
 
-Built by Maxim Naegels for [ASM Schilderwerken](https://asm-schilderwerken.be) and shared with the Homey community.
+Built by [Maxim Naegels](https://maximnaegels.be) and shared with the Homey community.
 
 ## What it does
 
